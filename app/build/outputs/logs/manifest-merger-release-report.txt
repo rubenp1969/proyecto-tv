@@ -1,0 +1,401 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:2:1-56:12
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:2:1-56:12
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:2:1-56:12
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:2:1-56:12
+MERGED from [io.coil-kt:coil-compose:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4a2344bc31649e71b4ea0545693c104c/transformed/coil-compose-2.7.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.activity:activity:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/32ecfb2b638437356d0f5b6fb7a7b34f/transformed/activity-1.9.3/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.compose.material3:material3-android:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/b47e291f2cb4963bc19e4dc7e6fcb427/transformed/material3-release/AndroidManifest.xml:17:1-22:12
+MERGED from [io.coil-kt:coil-compose-base:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/88f71db5434eb8cac4c8033cef4c53a5/transformed/coil-compose-base-2.7.0/AndroidManifest.xml:2:1-7:12
+MERGED from [com.google.accompanist:accompanist-drawablepainter:0.32.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4a29b86eddeb6373d72a3cbebb866301/transformed/accompanist-drawablepainter-0.32.0/AndroidManifest.xml:17:1-23:12
+MERGED from [androidx.compose.animation:animation-core-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/332bf08fa5d8635d83ecf1d7e945c91e/transformed/animation-core-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.material:material-ripple-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/f15e88b03e58e8aca871bfaf9b61366a/transformed/material-ripple-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.animation:animation-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5d889444c8e1864ea722facb642ffbd4/transformed/animation-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.foundation:foundation-layout-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/afdaf73cc0aed477db2b99841d5553a2/transformed/foundation-layout-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.foundation:foundation-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ec14bd75d2f7b2559bc94946127c773a/transformed/foundation-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.material:material-icons-core-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a8f8eb3bd159cd53824d9e345b114b4b/transformed/material-icons-core-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-unit-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/36433facc73ca2cc3e7b0dd7ad67b7fe/transformed/ui-unit-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-graphics-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a314652d86fc2741160df286359363f8/transformed/ui-graphics-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-geometry-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/e9234f663c7e2640cca65532fdc92e5c/transformed/ui-geometry-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-util-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ada461943eba279b06cf834ca3d3a290/transformed/ui-util-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-text-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5692f23e0a386cca32aa19257ee7cfa8/transformed/ui-text-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/68a457f8028ba970f0556d15b6e3e34a/transformed/ui-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.activity:activity-ktx:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4c5fbc49127276cbe5be45024413fc4d/transformed/activity-ktx-1.9.3/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.activity:activity-compose:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5357d92033f41d86741a653f46f40e40/transformed/activity-compose-1.9.3/AndroidManifest.xml:2:1-7:12
+MERGED from [io.coil-kt:coil:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9708fd36fc3619ff2c5482a89034733b/transformed/coil-2.7.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.media3:media3-exoplayer-hls:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c849c89f8092f1db4d91d643811cc077/transformed/media3-exoplayer-hls-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-exoplayer:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/143110461cebcfe6141b00e64597c7c5/transformed/media3-exoplayer-1.5.1/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.media3:media3-ui:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/fa24121e97d1e44996c11fac1f8e2e24/transformed/media3-ui-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-extractor:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/411cff8fa309ac856a7c0f0a4fc03870/transformed/media3-extractor-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-container:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/67d5b97c9bf9f30afb9c9cbf56d10c17/transformed/media3-container-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-datasource:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/b78b6937aa14f51c519a66ca9729938b/transformed/media3-datasource-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-decoder:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/727777b41b1eae6834670c63f06fd3d9/transformed/media3-decoder-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-database:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5e1a39906f94cef6035a8a2b52b7cc8b/transformed/media3-database-1.5.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.media3:media3-common:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17ca6491fa001c0391cb2903ab2d271a/transformed/media3-common-1.5.1/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.recyclerview:recyclerview:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/cec1a2fe1481f381d5e28c5c6664631f/transformed/recyclerview-1.3.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.customview:customview-poolingcontainer:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/34905491ee62df561d3d3fb4962a29cc/transformed/customview-poolingcontainer-1.0.0/AndroidManifest.xml:17:1-23:12
+MERGED from [io.coil-kt:coil-base:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/aed6017de5bd1309004e979320af162e/transformed/coil-base-2.7.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:17:1-35:12
+MERGED from [androidx.media:media:1.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/2cec94a761944cfb16d0e803cbef38d3/transformed/media-1.7.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.customview:customview:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/34a10be2476ae465868e76f8b8e14e1a/transformed/customview-1.0.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.appcompat:appcompat-resources:1.6.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/577d9ce299a1008ff62fd601f7521861/transformed/appcompat-resources-1.6.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.autofill:autofill:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/3aa749e7ccb344c3d91b1ab764d6cc6f/transformed/autofill-1.0.0/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.vectordrawable:vectordrawable-animated:1.1.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/47648e19874459228a48c9a72f60f55e/transformed/vectordrawable-animated-1.1.0/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.vectordrawable:vectordrawable:1.1.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/78ffb8b655a5732bc3ddd4ba17b1ed84/transformed/vectordrawable-1.1.0/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.core:core-ktx:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/8ec2adea7e309c4f73a7bb4bae5e9b29/transformed/core-ktx-1.13.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.graphics:graphics-path:1.0.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17f3b78090199f10cadb46879f79a942/transformed/graphics-path-1.0.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:17:1-30:12
+MERGED from [androidx.lifecycle:lifecycle-livedata-core:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/d9f0f8a07c0ba5ce99233562986abe5e/transformed/lifecycle-livedata-core-2.8.3/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/2130f922d6c771cdbb58761e6cde2cda/transformed/lifecycle-viewmodel-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/3e5c064620232fd634eb754de64d3af1/transformed/lifecycle-runtime-ktx-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-runtime-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/acc811fbbd23f04927510c706ca637c4/transformed/lifecycle-runtime-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c15e826fadb28d280bbae2a75fd3f89b/transformed/lifecycle-viewmodel-ktx-2.8.3/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:17:1-35:12
+MERGED from [androidx.lifecycle:lifecycle-runtime-compose-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/575fb1f8d332d50c4728ef4d08808061/transformed/lifecycle-runtime-compose-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d927224bf470c524bec78f87b0f6e59/transformed/lifecycle-viewmodel-savedstate-2.8.3/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.savedstate:savedstate:1.2.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/0f6fbfaa7c45b779e477d667da3c2ecf/transformed/savedstate-1.2.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.savedstate:savedstate-ktx:1.2.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a8bf2ac0817c35c76bb4cf737f1f8a68/transformed/savedstate-ktx-1.2.1/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.compose.runtime:runtime-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/51377338142f8efa0222604e3349cd5f/transformed/runtime-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.runtime:runtime-saveable-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/0718075983f9f38745ef4928f0b5d1f2/transformed/runtime-saveable-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9b1385802acc2f9384bc1f186ac4ee2a/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:17:1-27:12
+MERGED from [androidx.exifinterface:exifinterface:1.3.7] /home/manuelpildain1936/.gradle/caches/8.9/transforms/8ff5b91ef3b5a1362e90c36c1bed9ac9/transformed/exifinterface-1.3.7/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:17:1-55:12
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:17:1-33:12
+MERGED from [androidx.tracing:tracing:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/d73e55a41d6aac075b1d97294e4e1c10/transformed/tracing-1.0.0/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.interpolator:interpolator:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c8443b7e026b09b8f0ed9d6013f246a5/transformed/interpolator-1.0.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.arch.core:core-runtime:2.2.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ee3b0a60c1089f2061fb862ba380cbf0/transformed/core-runtime-2.2.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.annotation:annotation-experimental:1.4.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5bc4712d7c84d6da893e0673dc9f2625/transformed/annotation-experimental-1.4.1/AndroidManifest.xml:2:1-7:12
+	package
+		INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:2:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:5:5-67
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:5:22-64
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:6:5-71
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:6:22-68
+uses-feature#android.software.leanback
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:9:5-11:36
+	android:required
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:11:9-33
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:10:9-49
+uses-feature#android.hardware.touchscreen
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:12:5-14:36
+	android:required
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:14:9-33
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:13:9-52
+uses-feature#android.hardware.microphone
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:15:5-17:36
+	android:required
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:17:9-33
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:16:9-51
+queries
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:19:5-23:15
+intent#action:name:android.speech.action.RECOGNIZE_SPEECH
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:20:9-22:18
+action#android.speech.action.RECOGNIZE_SPEECH
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:21:13-77
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:21:21-74
+application
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:25:5-55:19
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:25:5-55:19
+MERGED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:28:5-89
+MERGED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:28:5-89
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9b1385802acc2f9384bc1f186ac4ee2a/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:24:5-25:19
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9b1385802acc2f9384bc1f186ac4ee2a/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:24:5-25:19
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:23:5-53:19
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:23:5-53:19
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:25:5-31:19
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:25:5-31:19
+	android:extractNativeLibs
+		INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+	android:appComponentFactory
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:28:18-86
+	android:supportsRtl
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:32:9-35
+	android:label
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:31:9-41
+	android:hardwareAccelerated
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:29:9-43
+	android:icon
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:30:9-45
+	android:allowBackup
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:26:9-36
+	android:banner
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:27:9-45
+	android:theme
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:33:9-71
+	android:enableOnBackInvokedCallback
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:28:9-52
+	android:usesCleartextTraffic
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:34:9-44
+activity#ve.cleanroom.xplutotv.MainActivity
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:36:9-53:20
+	android:launchMode
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:40:13-44
+	android:exported
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:39:13-36
+	android:configChanges
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:38:13-186
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:37:13-41
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:43:13-46:29
+action#android.intent.action.MAIN
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:44:17-69
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:44:25-66
+category#android.intent.category.LAUNCHER
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:45:17-77
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:45:27-74
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LEANBACK_LAUNCHER
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:49:13-52:29
+category#android.intent.category.LEANBACK_LAUNCHER
+ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:51:17-86
+	android:name
+		ADDED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml:51:27-83
+uses-sdk
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+MERGED from [io.coil-kt:coil-compose:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4a2344bc31649e71b4ea0545693c104c/transformed/coil-compose-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [io.coil-kt:coil-compose:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4a2344bc31649e71b4ea0545693c104c/transformed/coil-compose-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/32ecfb2b638437356d0f5b6fb7a7b34f/transformed/activity-1.9.3/AndroidManifest.xml:20:5-44
+MERGED from [androidx.activity:activity:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/32ecfb2b638437356d0f5b6fb7a7b34f/transformed/activity-1.9.3/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.material3:material3-android:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/b47e291f2cb4963bc19e4dc7e6fcb427/transformed/material3-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.material3:material3-android:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/b47e291f2cb4963bc19e4dc7e6fcb427/transformed/material3-release/AndroidManifest.xml:20:5-44
+MERGED from [io.coil-kt:coil-compose-base:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/88f71db5434eb8cac4c8033cef4c53a5/transformed/coil-compose-base-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [io.coil-kt:coil-compose-base:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/88f71db5434eb8cac4c8033cef4c53a5/transformed/coil-compose-base-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [com.google.accompanist:accompanist-drawablepainter:0.32.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4a29b86eddeb6373d72a3cbebb866301/transformed/accompanist-drawablepainter-0.32.0/AndroidManifest.xml:21:5-44
+MERGED from [com.google.accompanist:accompanist-drawablepainter:0.32.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4a29b86eddeb6373d72a3cbebb866301/transformed/accompanist-drawablepainter-0.32.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.compose.animation:animation-core-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/332bf08fa5d8635d83ecf1d7e945c91e/transformed/animation-core-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-core-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/332bf08fa5d8635d83ecf1d7e945c91e/transformed/animation-core-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-ripple-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/f15e88b03e58e8aca871bfaf9b61366a/transformed/material-ripple-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-ripple-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/f15e88b03e58e8aca871bfaf9b61366a/transformed/material-ripple-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5d889444c8e1864ea722facb642ffbd4/transformed/animation-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5d889444c8e1864ea722facb642ffbd4/transformed/animation-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-layout-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/afdaf73cc0aed477db2b99841d5553a2/transformed/foundation-layout-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-layout-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/afdaf73cc0aed477db2b99841d5553a2/transformed/foundation-layout-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ec14bd75d2f7b2559bc94946127c773a/transformed/foundation-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ec14bd75d2f7b2559bc94946127c773a/transformed/foundation-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-icons-core-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a8f8eb3bd159cd53824d9e345b114b4b/transformed/material-icons-core-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-icons-core-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a8f8eb3bd159cd53824d9e345b114b4b/transformed/material-icons-core-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-unit-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/36433facc73ca2cc3e7b0dd7ad67b7fe/transformed/ui-unit-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-unit-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/36433facc73ca2cc3e7b0dd7ad67b7fe/transformed/ui-unit-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-graphics-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a314652d86fc2741160df286359363f8/transformed/ui-graphics-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-graphics-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a314652d86fc2741160df286359363f8/transformed/ui-graphics-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-geometry-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/e9234f663c7e2640cca65532fdc92e5c/transformed/ui-geometry-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-geometry-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/e9234f663c7e2640cca65532fdc92e5c/transformed/ui-geometry-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-util-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ada461943eba279b06cf834ca3d3a290/transformed/ui-util-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-util-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ada461943eba279b06cf834ca3d3a290/transformed/ui-util-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-text-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5692f23e0a386cca32aa19257ee7cfa8/transformed/ui-text-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-text-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5692f23e0a386cca32aa19257ee7cfa8/transformed/ui-text-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/68a457f8028ba970f0556d15b6e3e34a/transformed/ui-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/68a457f8028ba970f0556d15b6e3e34a/transformed/ui-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-ktx:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4c5fbc49127276cbe5be45024413fc4d/transformed/activity-ktx-1.9.3/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-ktx:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4c5fbc49127276cbe5be45024413fc4d/transformed/activity-ktx-1.9.3/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-compose:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5357d92033f41d86741a653f46f40e40/transformed/activity-compose-1.9.3/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-compose:1.9.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5357d92033f41d86741a653f46f40e40/transformed/activity-compose-1.9.3/AndroidManifest.xml:5:5-44
+MERGED from [io.coil-kt:coil:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9708fd36fc3619ff2c5482a89034733b/transformed/coil-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [io.coil-kt:coil:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9708fd36fc3619ff2c5482a89034733b/transformed/coil-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.media3:media3-exoplayer-hls:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c849c89f8092f1db4d91d643811cc077/transformed/media3-exoplayer-hls-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-exoplayer-hls:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c849c89f8092f1db4d91d643811cc077/transformed/media3-exoplayer-hls-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-exoplayer:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/143110461cebcfe6141b00e64597c7c5/transformed/media3-exoplayer-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-exoplayer:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/143110461cebcfe6141b00e64597c7c5/transformed/media3-exoplayer-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-ui:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/fa24121e97d1e44996c11fac1f8e2e24/transformed/media3-ui-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-ui:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/fa24121e97d1e44996c11fac1f8e2e24/transformed/media3-ui-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-extractor:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/411cff8fa309ac856a7c0f0a4fc03870/transformed/media3-extractor-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-extractor:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/411cff8fa309ac856a7c0f0a4fc03870/transformed/media3-extractor-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-container:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/67d5b97c9bf9f30afb9c9cbf56d10c17/transformed/media3-container-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-container:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/67d5b97c9bf9f30afb9c9cbf56d10c17/transformed/media3-container-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-datasource:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/b78b6937aa14f51c519a66ca9729938b/transformed/media3-datasource-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-datasource:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/b78b6937aa14f51c519a66ca9729938b/transformed/media3-datasource-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-decoder:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/727777b41b1eae6834670c63f06fd3d9/transformed/media3-decoder-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-decoder:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/727777b41b1eae6834670c63f06fd3d9/transformed/media3-decoder-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-database:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5e1a39906f94cef6035a8a2b52b7cc8b/transformed/media3-database-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-database:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5e1a39906f94cef6035a8a2b52b7cc8b/transformed/media3-database-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-common:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17ca6491fa001c0391cb2903ab2d271a/transformed/media3-common-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.media3:media3-common:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17ca6491fa001c0391cb2903ab2d271a/transformed/media3-common-1.5.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.recyclerview:recyclerview:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/cec1a2fe1481f381d5e28c5c6664631f/transformed/recyclerview-1.3.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.recyclerview:recyclerview:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/cec1a2fe1481f381d5e28c5c6664631f/transformed/recyclerview-1.3.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.customview:customview-poolingcontainer:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/34905491ee62df561d3d3fb4962a29cc/transformed/customview-poolingcontainer-1.0.0/AndroidManifest.xml:20:5-21:38
+MERGED from [androidx.customview:customview-poolingcontainer:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/34905491ee62df561d3d3fb4962a29cc/transformed/customview-poolingcontainer-1.0.0/AndroidManifest.xml:20:5-21:38
+MERGED from [io.coil-kt:coil-base:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/aed6017de5bd1309004e979320af162e/transformed/coil-base-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [io.coil-kt:coil-base:2.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/aed6017de5bd1309004e979320af162e/transformed/coil-base-2.7.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.media:media:1.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/2cec94a761944cfb16d0e803cbef38d3/transformed/media-1.7.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.media:media:1.7.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/2cec94a761944cfb16d0e803cbef38d3/transformed/media-1.7.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.customview:customview:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/34a10be2476ae465868e76f8b8e14e1a/transformed/customview-1.0.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.customview:customview:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/34a10be2476ae465868e76f8b8e14e1a/transformed/customview-1.0.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.appcompat:appcompat-resources:1.6.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/577d9ce299a1008ff62fd601f7521861/transformed/appcompat-resources-1.6.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.appcompat:appcompat-resources:1.6.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/577d9ce299a1008ff62fd601f7521861/transformed/appcompat-resources-1.6.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.autofill:autofill:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/3aa749e7ccb344c3d91b1ab764d6cc6f/transformed/autofill-1.0.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.autofill:autofill:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/3aa749e7ccb344c3d91b1ab764d6cc6f/transformed/autofill-1.0.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.vectordrawable:vectordrawable-animated:1.1.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/47648e19874459228a48c9a72f60f55e/transformed/vectordrawable-animated-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.vectordrawable:vectordrawable-animated:1.1.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/47648e19874459228a48c9a72f60f55e/transformed/vectordrawable-animated-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.vectordrawable:vectordrawable:1.1.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/78ffb8b655a5732bc3ddd4ba17b1ed84/transformed/vectordrawable-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.vectordrawable:vectordrawable:1.1.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/78ffb8b655a5732bc3ddd4ba17b1ed84/transformed/vectordrawable-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.core:core-ktx:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/8ec2adea7e309c4f73a7bb4bae5e9b29/transformed/core-ktx-1.13.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.core:core-ktx:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/8ec2adea7e309c4f73a7bb4bae5e9b29/transformed/core-ktx-1.13.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.graphics:graphics-path:1.0.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17f3b78090199f10cadb46879f79a942/transformed/graphics-path-1.0.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.graphics:graphics-path:1.0.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17f3b78090199f10cadb46879f79a942/transformed/graphics-path-1.0.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-livedata-core:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/d9f0f8a07c0ba5ce99233562986abe5e/transformed/lifecycle-livedata-core-2.8.3/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-livedata-core:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/d9f0f8a07c0ba5ce99233562986abe5e/transformed/lifecycle-livedata-core-2.8.3/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/2130f922d6c771cdbb58761e6cde2cda/transformed/lifecycle-viewmodel-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/2130f922d6c771cdbb58761e6cde2cda/transformed/lifecycle-viewmodel-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/3e5c064620232fd634eb754de64d3af1/transformed/lifecycle-runtime-ktx-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/3e5c064620232fd634eb754de64d3af1/transformed/lifecycle-runtime-ktx-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/acc811fbbd23f04927510c706ca637c4/transformed/lifecycle-runtime-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/acc811fbbd23f04927510c706ca637c4/transformed/lifecycle-runtime-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c15e826fadb28d280bbae2a75fd3f89b/transformed/lifecycle-viewmodel-ktx-2.8.3/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c15e826fadb28d280bbae2a75fd3f89b/transformed/lifecycle-viewmodel-ktx-2.8.3/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:21:5-44
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:21:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-compose-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/575fb1f8d332d50c4728ef4d08808061/transformed/lifecycle-runtime-compose-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-compose-android:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/575fb1f8d332d50c4728ef4d08808061/transformed/lifecycle-runtime-compose-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d927224bf470c524bec78f87b0f6e59/transformed/lifecycle-viewmodel-savedstate-2.8.3/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d927224bf470c524bec78f87b0f6e59/transformed/lifecycle-viewmodel-savedstate-2.8.3/AndroidManifest.xml:20:5-44
+MERGED from [androidx.savedstate:savedstate:1.2.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/0f6fbfaa7c45b779e477d667da3c2ecf/transformed/savedstate-1.2.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.savedstate:savedstate:1.2.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/0f6fbfaa7c45b779e477d667da3c2ecf/transformed/savedstate-1.2.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.savedstate:savedstate-ktx:1.2.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a8bf2ac0817c35c76bb4cf737f1f8a68/transformed/savedstate-ktx-1.2.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.savedstate:savedstate-ktx:1.2.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/a8bf2ac0817c35c76bb4cf737f1f8a68/transformed/savedstate-ktx-1.2.1/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.runtime:runtime-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/51377338142f8efa0222604e3349cd5f/transformed/runtime-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/51377338142f8efa0222604e3349cd5f/transformed/runtime-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-saveable-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/0718075983f9f38745ef4928f0b5d1f2/transformed/runtime-saveable-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-saveable-android:1.7.5] /home/manuelpildain1936/.gradle/caches/8.9/transforms/0718075983f9f38745ef4928f0b5d1f2/transformed/runtime-saveable-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9b1385802acc2f9384bc1f186ac4ee2a/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/9b1385802acc2f9384bc1f186ac4ee2a/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.exifinterface:exifinterface:1.3.7] /home/manuelpildain1936/.gradle/caches/8.9/transforms/8ff5b91ef3b5a1362e90c36c1bed9ac9/transformed/exifinterface-1.3.7/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.exifinterface:exifinterface:1.3.7] /home/manuelpildain1936/.gradle/caches/8.9/transforms/8ff5b91ef3b5a1362e90c36c1bed9ac9/transformed/exifinterface-1.3.7/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:21:5-44
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:21:5-44
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:21:5-23:41
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:21:5-23:41
+MERGED from [androidx.tracing:tracing:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/d73e55a41d6aac075b1d97294e4e1c10/transformed/tracing-1.0.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.tracing:tracing:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/d73e55a41d6aac075b1d97294e4e1c10/transformed/tracing-1.0.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.interpolator:interpolator:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c8443b7e026b09b8f0ed9d6013f246a5/transformed/interpolator-1.0.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.interpolator:interpolator:1.0.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/c8443b7e026b09b8f0ed9d6013f246a5/transformed/interpolator-1.0.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.arch.core:core-runtime:2.2.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ee3b0a60c1089f2061fb862ba380cbf0/transformed/core-runtime-2.2.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.arch.core:core-runtime:2.2.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/ee3b0a60c1089f2061fb862ba380cbf0/transformed/core-runtime-2.2.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.annotation:annotation-experimental:1.4.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5bc4712d7c84d6da893e0673dc9f2625/transformed/annotation-experimental-1.4.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.annotation:annotation-experimental:1.4.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/5bc4712d7c84d6da893e0673dc9f2625/transformed/annotation-experimental-1.4.1/AndroidManifest.xml:5:5-44
+	android:targetSdkVersion
+		INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/manuelpildain1936/auditoria-repos/proyecto-tv/app/src/main/AndroidManifest.xml
+uses-permission#android.permission.ACCESS_NETWORK_STATE
+ADDED from [androidx.media3:media3-exoplayer:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/143110461cebcfe6141b00e64597c7c5/transformed/media3-exoplayer-1.5.1/AndroidManifest.xml:22:5-79
+MERGED from [androidx.media3:media3-common:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17ca6491fa001c0391cb2903ab2d271a/transformed/media3-common-1.5.1/AndroidManifest.xml:22:5-79
+MERGED from [androidx.media3:media3-common:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/17ca6491fa001c0391cb2903ab2d271a/transformed/media3-common-1.5.1/AndroidManifest.xml:22:5-79
+	android:name
+		ADDED from [androidx.media3:media3-exoplayer:1.5.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/143110461cebcfe6141b00e64597c7c5/transformed/media3-exoplayer-1.5.1/AndroidManifest.xml:22:22-76
+provider#androidx.startup.InitializationProvider
+ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:26:9-30:34
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/95672092f8d84224f3d1d3a6d0badb3f/transformed/startup-runtime-1.1.1/AndroidManifest.xml:26:9-30:34
+	tools:node
+		ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:28:13-31
+	android:authorities
+		ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:26:13-68
+	android:exported
+		ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:27:13-37
+	android:name
+		ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:25:13-67
+meta-data#androidx.emoji2.text.EmojiCompatInitializer
+ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:29:13-31:52
+	android:value
+		ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:31:17-49
+	android:name
+		ADDED from [androidx.emoji2:emoji2:1.3.0] /home/manuelpildain1936/.gradle/caches/8.9/transforms/456014b100446e622b7abc6aef6c3175/transformed/emoji2-1.3.0/AndroidManifest.xml:30:17-75
+permission#${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:22:5-24:47
+	android:protectionLevel
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:24:9-44
+	android:name
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:23:9-81
+permission#ve.cleanroom.xplutotv.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:22:5-24:47
+	android:protectionLevel
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:24:9-44
+	android:name
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:23:9-81
+uses-permission#${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:26:5-97
+	android:name
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:26:22-94
+uses-permission#ve.cleanroom.xplutotv.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:26:5-97
+	android:name
+		ADDED from [androidx.core:core:1.13.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/dad5c32809310c215a84016a18b4b099/transformed/core-1.13.1/AndroidManifest.xml:26:22-94
+meta-data#androidx.lifecycle.ProcessLifecycleInitializer
+ADDED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:29:13-31:52
+	android:value
+		ADDED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:31:17-49
+	android:name
+		ADDED from [androidx.lifecycle:lifecycle-process:2.8.3] /home/manuelpildain1936/.gradle/caches/8.9/transforms/4d17f968ef219e5080ad9d371752ce61/transformed/lifecycle-process-2.8.3/AndroidManifest.xml:30:17-78
+meta-data#androidx.profileinstaller.ProfileInstallerInitializer
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:29:13-31:52
+	android:value
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:31:17-49
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:30:17-85
+receiver#androidx.profileinstaller.ProfileInstallReceiver
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:34:9-52:20
+	android:enabled
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:37:13-35
+	android:exported
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:38:13-36
+	android:permission
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:39:13-57
+	android:directBootAware
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:36:13-44
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:35:13-76
+intent-filter#action:name:androidx.profileinstaller.action.INSTALL_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:40:13-42:29
+action#androidx.profileinstaller.action.INSTALL_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:41:17-91
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:41:25-88
+intent-filter#action:name:androidx.profileinstaller.action.SKIP_FILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:43:13-45:29
+action#androidx.profileinstaller.action.SKIP_FILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:44:17-85
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:44:25-82
+intent-filter#action:name:androidx.profileinstaller.action.SAVE_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:46:13-48:29
+action#androidx.profileinstaller.action.SAVE_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:47:17-88
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:47:25-85
+intent-filter#action:name:androidx.profileinstaller.action.BENCHMARK_OPERATION
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:49:13-51:29
+action#androidx.profileinstaller.action.BENCHMARK_OPERATION
+ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:50:17-95
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.3.1] /home/manuelpildain1936/.gradle/caches/8.9/transforms/45bc9e4b55047ad837412462a8a49a0c/transformed/profileinstaller-1.3.1/AndroidManifest.xml:50:25-92

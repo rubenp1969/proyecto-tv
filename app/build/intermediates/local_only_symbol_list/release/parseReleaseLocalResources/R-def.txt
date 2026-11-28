@@ -1,0 +1,7 @@
+R_DEF: Internal format may change without notice
+local
+drawable ic_launcher
+drawable tv_banner
+id compat_player_view
+layout player_view_texture
+string app_name

@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "ve.cleanroom.xplutotv.app-release-47:/layout_player_view_texture.xml.flat",
+        "source": "ve.cleanroom.xplutotv.app-main-48:/layout/player_view_texture.xml"
+    },
+    {
+        "merged": "ve.cleanroom.xplutotv.app-release-47:/drawable_tv_banner.xml.flat",
+        "source": "ve.cleanroom.xplutotv.app-main-48:/drawable/tv_banner.xml"
+    },
+    {
+        "merged": "ve.cleanroom.xplutotv.app-release-47:/drawable_ic_launcher.xml.flat",
+        "source": "ve.cleanroom.xplutotv.app-main-48:/drawable/ic_launcher.xml"
+    }
+]

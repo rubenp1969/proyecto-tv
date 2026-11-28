@@ -1,139 +1,111 @@
 package ve.cleanroom.xplutotv
 
+import android.Manifest
+import android.app.Activity
 import android.app.UiModeManager
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
-import android.view.KeyEvent
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.annotation.OptIn
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.ui.PlayerView
+import androidx.core.content.ContextCompat
 import coil.ImageLoader
-import coil.compose.AsyncImage
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 
-@Serializable
-data class LiveCatalogResponse(val channels: List<ChannelItem> = emptyList())
+object AppRuntimeResources {
+    @Volatile
+    private var client: OkHttpClient? = null
+    @Volatile
+    private var imgLoader: ImageLoader? = null
 
-@Serializable
-data class ChannelItem(
-    val id: String,
-    val name: String,
-    val cat: String,
-    val origin: String,
-    val logo: String = "",
-    val url: String
-)
+    fun isLowRamDevice(context: Context): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val isLowRam = am?.isLowRamDevice ?: false
+        val memInfo = android.app.ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(memInfo)
+        val totalMb = memInfo.totalMem / (1024 * 1024)
+        return isLowRam || totalMb <= 1536
+    }
 
-@Serializable
-data class MoviesCatalogResponse(val movies: List<MovieItem> = emptyList())
+    fun getOkHttpClient(): OkHttpClient {
+        return client ?: synchronized(this) {
+            client ?: OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .build().also { client = it }
+        }
+    }
 
-@Serializable
-data class MovieItem(
-    val id: String,
-    val title: String,
-    val year: Int = 2020,
-    val cat: String,
-    val origin: String,
-    val poster: String = "",
-    val url: String
-)
+    fun getImageLoader(context: Context): ImageLoader {
+        return imgLoader ?: synchronized(this) {
+            imgLoader ?: run {
+                val appContext = context.applicationContext
+                val lowRam = isLowRamDevice(appContext)
+                val maxMemoryPercent = if (lowRam) 0.08 else 0.14
+                val maxDiskBytes = if (lowRam) 14L * 1024L * 1024L else 32L * 1024L * 1024L
+                ImageLoader.Builder(appContext)
+                    .bitmapConfig(Bitmap.Config.RGB_565)
+                    .allowHardware(!lowRam)
+                    .crossfade(!lowRam)
+                    .memoryCache {
+                        MemoryCache.Builder(appContext)
+                            .maxSizePercent(maxMemoryPercent)
+                            .build()
+                    }
+                    .diskCache {
+                        DiskCache.Builder()
+                            .directory(appContext.cacheDir.resolve("coil_cache"))
+                            .maxSizeBytes(maxDiskBytes)
+                            .build()
+                    }
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .okHttpClient(getOkHttpClient())
+                    .build().also { imgLoader = it }
+            }
+        }
+    }
 
-@Serializable
-data class SeriesCatalogResponse(val series: List<SeriesIndexItem> = emptyList())
-
-@Serializable
-data class SeriesIndexItem(
-    val id: String,
-    val title: String,
-    val cat: String,
-    val origin: String,
-    val poster: String = "",
-    val detail_url: String
-)
-
-@Serializable
-data class SeriesDetailResponse(
-    val id: String,
-    val title: String,
-    val origin: String,
-    val synopsis: String = "",
-    val seasons: List<SeasonItem> = emptyList()
-)
-
-@Serializable
-data class SeasonItem(
-    val season: Int,
-    val episodes: List<EpisodeItem> = emptyList()
-)
-
-@Serializable
-data class EpisodeItem(
-    val id: String,
-    val num: Int,
-    val title: String,
-    val url: String
-)
-
-enum class MainTab(val title: String) {
-    LIVE("TV en Vivo"),
-    MOVIES("Películas VOD"),
-    SERIES("Series VOD")
+    fun purgeImageMemoryCache(context: Context) {
+        runCatching {
+            val loader = imgLoader ?: getImageLoader(context)
+            loader.memoryCache?.clear()
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
 
-    private val httpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .build()
-    }
+    private val isExiting = java.util.concurrent.atomic.AtomicBoolean(false)
+    var onEmergencyPlayerStop: (() -> Unit)? = null
+
+    private val httpClient by lazy { AppRuntimeResources.getOkHttpClient() }
 
     private val jsonParser = Json {
         ignoreUnknownKeys = true
@@ -144,34 +116,76 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-        val isTelevision = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val isTelevision = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
-        val lowRamImageLoader = ImageLoader.Builder(applicationContext)
-            .bitmapConfig(Bitmap.Config.RGB_565)
-            .allowHardware(true)
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCachePolicy(CachePolicy.ENABLED)
-            .okHttpClient(httpClient)
-            .build()
+        val imageLoader = AppRuntimeResources.getImageLoader(applicationContext)
 
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Color(0xFFFFC107),
+                    primary = Color(0xFFFFD700),
                     secondary = Color(0xFF00E5FF),
-                    background = Color(0xFF0D0F14),
-                    surface = Color(0xFF181B24)
+                    background = Color(0xFF080B12),
+                    surface = Color(0xFF0F172A)
                 )
             ) {
                 HybridStreamingApp(
                     isTelevision = isTelevision,
                     httpClient = httpClient,
                     jsonParser = jsonParser,
-                    imageLoader = lowRamImageLoader
+                    imageLoader = imageLoader
                 )
             }
         }
     }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && (isExiting.get() || isFinishing || isDestroyed || event.repeatCount > 0)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    fun requestCleanExit(releasePlayer: () -> Unit) {
+        if (isExiting.compareAndSet(false, true)) {
+            runCatching { releasePlayer() }
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed) {
+                    finishAndRemoveTask()
+                }
+            }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        onEmergencyPlayerStop?.invoke()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        onEmergencyPlayerStop?.invoke()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        onEmergencyPlayerStop?.invoke()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            AppRuntimeResources.getImageLoader(this).memoryCache?.clear()
+        }
+    }
+}
+
+private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+private fun normalizeSearchText(raw: String): String {
+    val decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD)
+    return decomposed.replace(DIACRITICS_REGEX, "").lowercase().trim()
 }
 
 @Composable
@@ -181,628 +195,850 @@ fun HybridStreamingApp(
     jsonParser: Json,
     imageLoader: ImageLoader
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val catalogBaseUrl = "https://tu-usuario.github.io/catalogo-tv"
 
     var selectedTab by remember { mutableStateOf(MainTab.LIVE) }
     var selectedOrigin by remember { mutableStateOf("TODOS") }
-    val origins = listOf("TODOS", "VE", "LATAM", "ES", "US-ES")
+    var selectedCategory by remember { mutableStateOf("Todas") }
+    var searchQuery by remember { mutableStateOf("") }
 
     var channels by remember { mutableStateOf<List<ChannelItem>>(emptyList()) }
     var movies by remember { mutableStateOf<List<MovieItem>>(emptyList()) }
     var seriesList by remember { mutableStateOf<List<SeriesIndexItem>>(emptyList()) }
+    var epgByChannel by remember { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+    var epgCoveragePct by remember { mutableDoubleStateOf(0.0) }
+    var v1RescuedCount by remember { mutableIntStateOf(0) }
     var activeSeriesDetail by remember { mutableStateOf<SeriesDetailResponse?>(null) }
+    var isLoadingSeriesDetail by remember { mutableStateOf(false) }
 
+    var favoriteChannelIds by remember { mutableStateOf(FavoritesManager.loadFavoriteChannelIds(context)) }
+    var favoriteMovieIds by remember { mutableStateOf(FavoritesManager.loadFavoriteMovieIds(context)) }
+    var favoriteSeriesIds by remember { mutableStateOf(FavoritesManager.loadFavoriteSeriesIds(context)) }
+    var recentChannelIds by remember { mutableStateOf(FavoritesManager.loadRecentChannelIds(context)) }
+    var previousChannelId by remember { mutableStateOf(FavoritesManager.loadPreviousChannelId(context)) }
+    var resolutionCache by remember { mutableStateOf(ResolutionCache.loadAll(context)) }
+    var hudBandwidthEnabled by remember { mutableStateOf(FavoritesManager.isHudBandwidthEnabled(context)) }
+    val aspectMode by AppPreferencesStore.aspectModeFlow(context).collectAsState()
+
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var sleepRemainingMin by remember { mutableIntStateOf(0) }
+
+    var catalogSourceLabel by remember { mutableStateOf("Iniciando XPluto TV v2.5...") }
+    var plutoRegionCode by remember { mutableStateOf("") }
+    var plutoClientIp by remember { mutableStateOf("") }
+
+    // Canal enfocado vs stream cargado (debounce 450 ms en vista previa)
+    var previewFocusedChannel by remember { mutableStateOf<ChannelItem?>(null) }
+    var activeStreamId by remember { mutableStateOf<String?>(null) }
     var activeStreamUrl by remember { mutableStateOf<String?>(null) }
     var activeStreamTitle by remember { mutableStateOf("") }
-    var activeChannelIndex by remember { mutableIntStateOf(0) }
+    var activeStreamCategory by remember { mutableStateOf("") }
+    var activeStreamOrigin by remember { mutableStateOf("") }
+    var activeStreamSource by remember { mutableStateOf("") }
+    var activeStreamNativeRes by remember { mutableStateOf("Auto") }
+    var activeStreamIsAbr by remember { mutableStateOf(false) }
+    var activeStreamLogo by remember { mutableStateOf<String?>(null) }
+    var activeChannel by remember { mutableStateOf<ChannelItem?>(null) }
+    var streamSources by remember { mutableStateOf<List<StreamSourceCandidate>>(emptyList()) }
+    var activeSourceIndex by remember { mutableIntStateOf(0) }
+    var isResolvingStream by remember { mutableStateOf(false) }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
+    var customErrorMessage by remember { mutableStateOf<String?>(null) }
+    var youtubeResolveJob by remember { mutableStateOf<Job?>(null) }
+    var isRestartedVodMode by remember { mutableStateOf(false) }
+    var restartedVodSeekMs by remember { mutableLongStateOf(-1L) }
+    var activeVodSynopsis by remember { mutableStateOf("") }
+    var activeVodFavoriteType by remember { mutableStateOf<FavoriteEntityType?>(null) }
+    var activeVodFavoriteId by remember { mutableStateOf<String?>(null) }
+    var activeEpisodePlaylist by remember { mutableStateOf<List<SeriesEpisodeEntry>>(emptyList()) }
+    var activeEpisodeIndex by remember { mutableIntStateOf(-1) }
+    var playlistLoadSeq by remember { mutableIntStateOf(0) }
+    var isLiveStream by remember { mutableStateOf(true) }
+    var isFullscreen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            try {
-                val liveReq = Request.Builder().url("$catalogBaseUrl/live_es.json").build()
-                httpClient.newCall(liveReq).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val body = resp.body?.string().orEmpty()
-                        channels = jsonParser.decodeFromString<LiveCatalogResponse>(body).channels
-                        if (channels.isNotEmpty()) {
-                            activeStreamUrl = channels.first().url
-                            activeStreamTitle = channels.first().name
-                        }
-                    }
-                }
-                val movReq = Request.Builder().url("$catalogBaseUrl/vod_movies_es.json").build()
-                httpClient.newCall(movReq).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val body = resp.body?.string().orEmpty()
-                        movies = jsonParser.decodeFromString<MoviesCatalogResponse>(body).movies
-                    }
-                }
-                val serReq = Request.Builder().url("$catalogBaseUrl/vod_series_es.json").build()
-                httpClient.newCall(serReq).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val body = resp.body?.string().orEmpty()
-                        seriesList = jsonParser.decodeFromString<SeriesCatalogResponse>(body).series
-                    }
-                }
-            } catch (_: Exception) {
-            } finally {
-                isLoading = false
-            }
-        }
-    }
-
-    val filteredChannels = remember(channels, selectedOrigin) {
-        if (selectedOrigin == "TODOS") channels else channels.filter { it.origin == selectedOrigin }
-    }
-    val filteredMovies = remember(movies, selectedOrigin) {
-        if (selectedOrigin == "TODOS") movies else movies.filter { it.origin == selectedOrigin }
-    }
-    val filteredSeries = remember(seriesList, selectedOrigin) {
-        if (selectedOrigin == "TODOS") seriesList else seriesList.filter { it.origin == selectedOrigin }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .onKeyEvent { event ->
-                if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && selectedTab == MainTab.LIVE && filteredChannels.isNotEmpty()) {
-                    when (event.nativeKeyEvent.keyCode) {
-                        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> {
-                            activeChannelIndex = (activeChannelIndex - 1 + filteredChannels.size) % filteredChannels.size
-                            activeStreamUrl = filteredChannels[activeChannelIndex].url
-                            activeStreamTitle = filteredChannels[activeChannelIndex].name
-                            false
-                        }
-                        KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                            activeChannelIndex = (activeChannelIndex + 1) % filteredChannels.size
-                            activeStreamUrl = filteredChannels[activeChannelIndex].url
-                            activeStreamTitle = filteredChannels[activeChannelIndex].name
-                            false
-                        }
-                        else -> false
-                    }
-                } else {
-                    false
-                }
-            }
-    ) {
-        TopNavigationAndFilters(
-            selectedTab = selectedTab,
-            onTabSelected = {
-                selectedTab = it
-                activeSeriesDetail = null
-            },
-            origins = origins,
-            selectedOrigin = selectedOrigin,
-            onOriginSelected = { selectedOrigin = it }
-        )
-
-        if (isTelevision) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(0.55f)
-                        .fillMaxHeight()
-                        .padding(8.dp)
-                ) {
-                    Media3HlsPlayer(
-                        streamUrl = activeStreamUrl,
-                        streamTitle = activeStreamTitle,
-                        isTelevision = true
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(0.45f)
-                        .fillMaxHeight()
-                        .padding(8.dp)
-                ) {
-                    CatalogContentArea(
-                        selectedTab = selectedTab,
-                        isLoading = isLoading,
-                        channels = filteredChannels,
-                        movies = filteredMovies,
-                        seriesList = filteredSeries,
-                        activeSeriesDetail = activeSeriesDetail,
-                        imageLoader = imageLoader,
-                        onSelectStream = { url, title, idx ->
-                            activeStreamUrl = url
-                            activeStreamTitle = title
-                            if (idx >= 0) activeChannelIndex = idx
-                        },
-                        onSelectSeries = { item ->
-                            scope.launch(Dispatchers.IO) {
-                                try {
-                                    val req = Request.Builder().url(item.detail_url).build()
-                                    httpClient.newCall(req).execute().use { resp ->
-                                        if (resp.isSuccessful) {
-                                            val body = resp.body?.string().orEmpty()
-                                            activeSeriesDetail = jsonParser.decodeFromString<SeriesDetailResponse>(body)
-                                        }
-                                    }
-                                } catch (_: Exception) {}
-                            }
-                        },
-                        onCloseSeriesDetail = { activeSeriesDetail = null }
-                    )
-                }
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                ) {
-                    Media3HlsPlayer(
-                        streamUrl = activeStreamUrl,
-                        streamTitle = activeStreamTitle,
-                        isTelevision = false
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    CatalogContentArea(
-                        selectedTab = selectedTab,
-                        isLoading = isLoading,
-                        channels = filteredChannels,
-                        movies = filteredMovies,
-                        seriesList = filteredSeries,
-                        activeSeriesDetail = activeSeriesDetail,
-                        imageLoader = imageLoader,
-                        onSelectStream = { url, title, idx ->
-                            activeStreamUrl = url
-                            activeStreamTitle = title
-                            if (idx >= 0) activeChannelIndex = idx
-                        },
-                        onSelectSeries = { item ->
-                            scope.launch(Dispatchers.IO) {
-                                try {
-                                    val req = Request.Builder().url(item.detail_url).build()
-                                    httpClient.newCall(req).execute().use { resp ->
-                                        if (resp.isSuccessful) {
-                                            val body = resp.body?.string().orEmpty()
-                                            activeSeriesDetail = jsonParser.decodeFromString<SeriesDetailResponse>(body)
-                                        }
-                                    }
-                                } catch (_: Exception) {}
-                            }
-                        },
-                        onCloseSeriesDetail = { activeSeriesDetail = null }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun TopNavigationAndFilters(
-    selectedTab: MainTab,
-    onTabSelected: (MainTab) -> Unit,
-    origins: List<String>,
-    selectedOrigin: String,
-    onOriginSelected: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MainTab.entries.forEach { tab ->
-                val isSelected = selectedTab == tab
-                var isFocused by remember { mutableStateOf(false) }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF252A38))
-                        .border(
-                            width = if (isFocused) 2.dp else 0.dp,
-                            color = if (isFocused) Color.White else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .focusable()
-                        .clickable { onTabSelected(tab) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = tab.title,
-                        color = if (isSelected) Color.Black else Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(origins) { origin ->
-                val active = selectedOrigin == origin
-                var isFocused by remember { mutableStateOf(false) }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (active) MaterialTheme.colorScheme.secondary else Color(0xFF1E222D))
-                        .border(
-                            width = if (isFocused) 2.dp else 0.dp,
-                            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            shape = RoundedCornerShape(6.dp)
-                        )
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .focusable()
-                        .clickable { onOriginSelected(origin) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "[$origin]",
-                        color = if (active) Color.Black else Color.LightGray,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun CatalogContentArea(
-    selectedTab: MainTab,
-    isLoading: Boolean,
-    channels: List<ChannelItem>,
-    movies: List<MovieItem>,
-    seriesList: List<SeriesIndexItem>,
-    activeSeriesDetail: SeriesDetailResponse?,
-    imageLoader: ImageLoader,
-    onSelectStream: (url: String, title: String, channelIndex: Int) -> Unit,
-    onSelectSeries: (SeriesIndexItem) -> Unit,
-    onCloseSeriesDetail: () -> Unit
-) {
-    if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-        }
-        return
-    }
-
-    when (selectedTab) {
-        MainTab.LIVE -> {
-            val grouped = remember(channels) { channels.groupBy { it.cat } }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                grouped.forEach { (category, catChannels) ->
-                    item(key = "header-$category") {
-                        Text(
-                            text = category.uppercase(),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                        )
-                    }
-                    items(catChannels, key = { it.id }) { channel ->
-                        var isFocused by remember { mutableStateOf(false) }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(
-                                    width = if (isFocused) 2.dp else 0.dp,
-                                    color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .onFocusChanged { isFocused = it.isFocused }
-                                .focusable()
-                                .clickable {
-                                    val idx = channels.indexOf(channel)
-                                    onSelectStream(channel.url, channel.name, idx)
-                                }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                AsyncImage(
-                                    model = channel.logo,
-                                    imageLoader = imageLoader,
-                                    contentDescription = channel.name,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = channel.name,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            OriginBadge(origin = channel.origin)
-                        }
-                    }
-                }
-            }
-        }
-
-        MainTab.MOVIES -> {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 120.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(movies, key = { it.id }) { movie ->
-                    VodPosterCard(
-                        title = "${movie.title} (${movie.year})",
-                        origin = movie.origin,
-                        posterUrl = movie.poster,
-                        imageLoader = imageLoader,
-                        onClick = { onSelectStream(movie.url, movie.title, -1) }
-                    )
-                }
-            }
-        }
-
-        MainTab.SERIES -> {
-            if (activeSeriesDetail != null) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                    ) {
-                        Button(onClick = onCloseSeriesDetail) {
-                            Text("Volver a Series")
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = activeSeriesDetail.title,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                    }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        activeSeriesDetail.seasons.forEach { season ->
-                            item(key = "season-${season.season}") {
-                                Text(
-                                    text = "Temporada ${season.season}",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                )
-                            }
-                            items(season.episodes, key = { it.id }) { ep ->
-                                var isFocused by remember { mutableStateOf(false) }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .border(
-                                            width = if (isFocused) 2.dp else 0.dp,
-                                            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                        .onFocusChanged { isFocused = it.isFocused }
-                                        .focusable()
-                                        .clickable {
-                                            onSelectStream(
-                                                ep.url,
-                                                "${activeSeriesDetail.title} - T${season.season}:E${ep.num} ${ep.title}",
-                                                -1
-                                            )
-                                        }
-                                        .padding(10.dp)
-                                ) {
-                                    Text(
-                                        text = "E${ep.num} - ${ep.title}",
-                                        color = Color.White,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 120.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(seriesList, key = { it.id }) { series ->
-                        VodPosterCard(
-                            title = series.title,
-                            origin = series.origin,
-                            posterUrl = series.poster,
-                            imageLoader = imageLoader,
-                            onClick = { onSelectSeries(series) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun VodPosterCard(
-    title: String,
-    origin: String,
-    posterUrl: String,
-    imageLoader: ImageLoader,
-    onClick: () -> Unit
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                width = if (isFocused) 2.dp else 0.dp,
-                color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                shape = RoundedCornerShape(8.dp)
+    fun buildChannelSources(ch: ChannelItem): List<StreamSourceCandidate> {
+        val list = mutableListOf<StreamSourceCandidate>()
+        list.add(
+            StreamSourceCandidate(
+                url = ch.url,
+                res = ch.res,
+                source = ch.effectiveSource,
+                isYouTubeLive = ch.isYouTubeLive,
+                ytChannelId = ch.yt_channel_id
             )
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick)
-            .padding(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(6.dp))
-        ) {
-            AsyncImage(
-                model = posterUrl,
-                imageLoader = imageLoader,
-                contentDescription = title,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp)
-            ) {
-                OriginBadge(origin = origin)
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = title,
-            color = Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-@Composable
-fun OriginBadge(origin: String) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFF263238))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = origin,
-            color = MaterialTheme.colorScheme.secondary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@OptIn(UnstableApi::class)
-@Composable
-fun Media3HlsPlayer(
-    streamUrl: String?,
-    streamTitle: String,
-    isTelevision: Boolean
-) {
-    val context = LocalContext.current
-
-    val exoPlayer = remember {
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                15_000,
-                if (isTelevision) 35_000 else 25_000,
-                1_500,
-                3_000
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
-
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(12_000)
-            .setReadTimeoutMs(15_000)
-
-        ExoPlayer.Builder(context)
-            .setLoadControl(loadControl)
-            .setMediaSourceFactory(HlsMediaSource.Factory(dataSourceFactory).setAllowChunklessPreparation(true))
-            .setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-            .build()
-            .apply {
-                playWhenReady = true
-            }
-    }
-
-    LaunchedEffect(streamUrl) {
-        if (!streamUrl.isNullOrBlank()) {
-            val mediaItem = MediaItem.fromUri(streamUrl)
-            exoPlayer.setMediaItem(mediaItem)
-            exoPlayer.prepare()
-            exoPlayer.playWhenReady = true
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            exoPlayer.release()
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black)
-    ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    player = exoPlayer
-                    useController = true
-                    controllerAutoShow = false
-                    keepScreenOn = true
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
-        if (streamTitle.isNotBlank()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.65f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = streamTitle,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+        ch.backup_urls.forEach { b ->
+            if (b.url.isNotBlank() && list.none { it.url == b.url }) {
+                list.add(
+                    StreamSourceCandidate(
+                        url = b.url,
+                        res = b.res,
+                        source = b.source,
+                        isYouTubeLive = false
+                    )
                 )
             }
         }
+        return list
+    }
+
+    fun loadChannelSourceAt(
+        channel: ChannelItem,
+        sources: List<StreamSourceCandidate>,
+        index: Int,
+        notice: String?
+    ) {
+        val src = sources.getOrNull(index) ?: return
+        youtubeResolveJob?.cancel()
+        youtubeResolveJob = null
+        activeSourceIndex = index
+        activeStreamSource = src.source
+        activeStreamNativeRes = if (index == 0) (resolutionCache[channel.id] ?: src.res) else src.res
+        customErrorMessage = null
+        statusNotice = notice
+
+        if (src.isYouTubeLive && src.ytChannelId.isNotBlank()) {
+            isResolvingStream = true
+            activeStreamUrl = null
+            youtubeResolveJob = scope.launch {
+                val res = YouTubeLiveResolver.resolveChannelLive(
+                    httpClient = httpClient,
+                    jsonParser = jsonParser,
+                    channelId = src.ytChannelId
+                )
+                if (activeStreamId != channel.id || activeSourceIndex != index || isRestartedVodMode) {
+                    return@launch
+                }
+                isResolvingStream = false
+                when (res) {
+                    is YouTubeLiveResolver.ResolveResult.Success -> {
+                        customErrorMessage = null
+                        activeStreamUrl = res.hlsManifestUrl
+                    }
+                    is YouTubeLiveResolver.ResolveResult.Failure -> {
+                        if (index + 1 < sources.size) {
+                            loadChannelSourceAt(
+                                channel = channel,
+                                sources = sources,
+                                index = index + 1,
+                                notice = "Cambiando a Fuente ${index + 2}..."
+                            )
+                        } else {
+                            activeStreamUrl = null
+                            customErrorMessage = res.message
+                        }
+                    }
+                }
+            }
+        } else {
+            isResolvingStream = false
+            activeStreamUrl = src.url
+        }
+    }
+
+    LaunchedEffect(statusNotice) {
+        if (!statusNotice.isNullOrBlank()) {
+            delay(4_000L)
+            statusNotice = null
+        }
+    }
+
+    val (playerController, playbackState, telemetry) = rememberManagedExoPlayer(
+        streamUrl = activeStreamUrl,
+        streamId = activeStreamId,
+        streamSeekPositionMs = if (isRestartedVodMode) restartedVodSeekMs else -1L,
+        playlistEntries = activeEpisodePlaylist,
+        playlistStartIndex = activeEpisodeIndex,
+        playlistLoadSeq = playlistLoadSeq,
+        hasNextBackupSource = activeChannel != null && isLiveStream && !isRestartedVodMode && (activeSourceIndex + 1 < streamSources.size),
+        onPlaylistIndexChanged = { newIdx ->
+            val entry = activeEpisodePlaylist.getOrNull(newIdx)
+            if (entry != null && !isLiveStream && !isRestartedVodMode) {
+                val ep = entry.episode
+                val epSyn = ep.synopsis.ifBlank { entry.seriesSynopsis }
+                val fullSyn = buildString {
+                    append("${entry.seriesTitle} — Temporada ${entry.seasonNumber}, Episodio ${ep.num}: ${ep.title}")
+                    if (epSyn.isNotBlank()) {
+                        append("\n\n")
+                        append(epSyn)
+                    }
+                }
+                activeEpisodeIndex = newIdx
+                activeStreamId = ep.id
+                activeStreamUrl = ep.effectiveUrl
+                activeStreamTitle = "${entry.seriesTitle} - T${entry.seasonNumber}:E${ep.num} ${ep.title}"
+                activeVodSynopsis = fullSyn
+            }
+        },
+        onRequestNextBackupSource = { _ ->
+            val ch = activeChannel
+            val nextIdx = activeSourceIndex + 1
+            if (ch != null && isLiveStream && !isRestartedVodMode && nextIdx < streamSources.size) {
+                loadChannelSourceAt(
+                    channel = ch,
+                    sources = streamSources,
+                    index = nextIdx,
+                    notice = "Cambiando a Fuente ${nextIdx + 1}..."
+                )
+                true
+            } else {
+                false
+            }
+        },
+        onResolutionDetected = { stableId, detectedRes ->
+            resolutionCache = ResolutionCache.saveResolution(context, stableId, detectedRes)
+        }
+    )
+
+    DisposableEffect(playerController) {
+        val act = context as? MainActivity
+        act?.onEmergencyPlayerStop = {
+            playerController.releaseNow()
+        }
+        onDispose {
+            act?.onEmergencyPlayerStop = null
+        }
+    }
+
+    var searchCatalogIndex by remember { mutableStateOf(SearchCatalogIndex()) }
+    LaunchedEffect(channels, movies, seriesList) {
+        withContext(Dispatchers.Default) {
+            searchCatalogIndex = SearchCatalogIndex.build(channels, movies, seriesList)
+        }
+    }
+
+    fun exitAppCleanly() {
+        (context as? MainActivity)?.requestCleanExit {
+            playerController.releaseNow()
+        } ?: run {
+            playerController.releaseNow()
+            (context as? Activity)?.finishAndRemoveTask()
+        }
+    }
+
+    // Sleep Timer funcional (Off / 30m / 60m / 90m)
+    LaunchedEffect(sleepTimerMinutes) {
+        if (sleepTimerMinutes <= 0) {
+            sleepRemainingMin = 0
+            return@LaunchedEffect
+        }
+        sleepRemainingMin = sleepTimerMinutes
+        while (sleepRemainingMin > 0) {
+            delay(60_000L)
+            sleepRemainingMin -= 1
+        }
+        exitAppCleanly()
+    }
+
+    // Lanzador de reconocimiento de voz nativo para Android TV
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                searchQuery = spoken
+                selectedTab = MainTab.SEARCH
+            }
+        }
+    }
+
+    fun launchSpeechRecognizerIntent() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-419")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Di el canal, programa, película o serie...")
+        }
+        runCatching {
+            speechLauncher.launch(intent)
+        }.onFailure {
+            Toast.makeText(context, "Dictado por voz no disponible en este dispositivo", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchSpeechRecognizerIntent()
+        } else {
+            Toast.makeText(context, "Permiso de micrófono requerido para búsqueda por voz", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startVoiceSearch() {
+        val hasAudioPerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasAudioPerm) {
+            launchSpeechRecognizerIntent()
+        } else {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    fun applyImmediateChannelLoad(channel: ChannelItem, openFullscreen: Boolean) {
+        isRestartedVodMode = false
+        restartedVodSeekMs = -1L
+        activeVodSynopsis = ""
+        activeVodFavoriteType = null
+        activeVodFavoriteId = null
+        activeEpisodePlaylist = emptyList()
+        activeEpisodeIndex = -1
+        val sources = buildChannelSources(channel)
+        streamSources = sources
+        activeChannel = channel
+        activeStreamId = channel.id
+        activeStreamTitle = channel.name
+        activeStreamCategory = channel.cat
+        activeStreamOrigin = channel.effectiveCountry
+        activeStreamIsAbr = channel.abr
+        activeStreamLogo = channel.logo
+        isLiveStream = true
+        loadChannelSourceAt(channel, sources, 0, null)
+        recentChannelIds = FavoritesManager.recordRecentChannel(context, channel.id)
+        previousChannelId = FavoritesManager.loadPreviousChannelId(context)
+        if (openFullscreen) {
+            isFullscreen = true
+        }
+    }
+
+    // Debounce de 450 ms para vista previa al navegar rápido con ▲/▼
+    LaunchedEffect(previewFocusedChannel?.id) {
+        val candidate = previewFocusedChannel ?: return@LaunchedEffect
+        val alreadyActive = candidate.id == activeStreamId && isLiveStream && !isRestartedVodMode &&
+            (activeStreamUrl != null || isResolvingStream || customErrorMessage != null)
+        if (alreadyActive) {
+            return@LaunchedEffect
+        }
+        delay(450L)
+        applyImmediateChannelLoad(candidate, openFullscreen = false)
+    }
+
+    suspend fun applyMigrationAndStarTrek(
+        chs: List<ChannelItem>,
+        movs: List<MovieItem>,
+        sers: List<SeriesIndexItem>
+    ) {
+        val migrated = withContext(Dispatchers.IO) {
+            FavoritesManager.migrateLegacyFavorites(context, chs, movs, sers)
+        }
+        favoriteChannelIds = migrated.channelIds
+        favoriteMovieIds = migrated.movieIds
+        favoriteSeriesIds = migrated.seriesIds
+    }
+
+    suspend fun loadCatalog(forceRefresh: Boolean) {
+        if (forceRefresh) {
+            isRefreshing = true
+        }
+        val bundledFallback = CatalogRepository.loadBundledFallback(context, jsonParser)
+        if (!forceRefresh && channels.isEmpty() && bundledFallback.channels.isNotEmpty()) {
+            channels = bundledFallback.channels
+            movies = bundledFallback.movies
+            seriesList = bundledFallback.series
+            epgByChannel = bundledFallback.epgByChannel
+            epgCoveragePct = bundledFallback.manifest?.epg_coverage_pct ?: 0.0
+            v1RescuedCount = bundledFallback.manifest?.v1_rescued_count ?: 0
+            catalogSourceLabel = "Assets locales (${bundledFallback.channels.size} TV, ${bundledFallback.movies.size} Cine)"
+            applyMigrationAndStarTrek(bundledFallback.channels, bundledFallback.movies, bundledFallback.series)
+            if (activeStreamUrl == null) {
+                applyImmediateChannelLoad(bundledFallback.channels.first(), openFullscreen = false)
+            }
+            isLoading = false
+        }
+
+        val snapshot = CatalogRepository.fetchHybridCatalog(
+            httpClient = httpClient,
+            jsonParser = jsonParser,
+            fallback = bundledFallback,
+            forceRefresh = forceRefresh
+        )
+        channels = snapshot.channels
+        movies = snapshot.movies
+        seriesList = snapshot.series
+        epgByChannel = snapshot.epgByChannel
+        epgCoveragePct = snapshot.epgCoveragePct
+        v1RescuedCount = snapshot.v1RescuedCount
+        catalogSourceLabel = snapshot.sourceLabel
+        plutoRegionCode = snapshot.plutoRegionCode
+        plutoClientIp = snapshot.plutoClientIp
+        applyMigrationAndStarTrek(snapshot.channels, snapshot.movies, snapshot.series)
+
+        if (activeStreamUrl == null && !isResolvingStream && customErrorMessage == null && snapshot.channels.isNotEmpty()) {
+            applyImmediateChannelLoad(snapshot.channels.first(), openFullscreen = false)
+        } else if (activeChannel != null && isLiveStream && !isRestartedVodMode) {
+            snapshot.channels.firstOrNull {
+                it.id == activeChannel?.id || (it.pluto_id.isNotBlank() && it.pluto_id == activeChannel?.pluto_id)
+            }?.let { updated ->
+                activeChannel = updated
+                val newSources = buildChannelSources(updated)
+                streamSources = newSources
+                if (activeSourceIndex == 0 && !updated.isYouTubeLive && updated.url != activeStreamUrl) {
+                    activeStreamUrl = updated.url
+                }
+            }
+        }
+        isLoading = false
+        isRefreshing = false
+    }
+
+    LaunchedEffect(Unit) {
+        loadCatalog(forceRefresh = false)
+    }
+
+    val normalizedQuery = remember(searchQuery) { normalizeSearchText(searchQuery) }
+
+    val visibleLiveChannels = remember(channels, selectedOrigin, selectedCategory, favoriteChannelIds, normalizedQuery) {
+        channels.filter { ch ->
+            val matchOrigin = selectedOrigin == "TODOS" || ch.effectiveCountry == selectedOrigin
+            val matchCat = when (selectedCategory) {
+                "Todas" -> true
+                "★ Favoritos" -> ch.id in favoriteChannelIds
+                else -> ch.cat == selectedCategory
+            }
+            val matchSearch = normalizedQuery.isBlank() ||
+                normalizeSearchText("${ch.name} ${ch.cat} ${ch.effectiveCountry} ${ch.effectiveSource}").contains(normalizedQuery)
+            matchOrigin && matchCat && matchSearch
+        }
+    }
+
+    fun onPreviewChannelFocus(channel: ChannelItem) {
+        // Actualiza la ficha en UI de inmediato y difiere la carga en ExoPlayer 450 ms
+        activeChannel = channel
+        streamSources = buildChannelSources(channel)
+        activeSourceIndex = 0
+        activeStreamTitle = channel.name
+        activeStreamCategory = channel.cat
+        activeStreamOrigin = channel.effectiveCountry
+        activeStreamSource = channel.effectiveSource
+        activeStreamNativeRes = resolutionCache[channel.id] ?: channel.res
+        activeStreamIsAbr = channel.abr
+        activeStreamLogo = channel.logo
+        previewFocusedChannel = channel
+    }
+
+    fun tuneChannel(channel: ChannelItem, openFullscreenIfSame: Boolean, forceFullscreen: Boolean = false) {
+        val alreadyLoaded = activeStreamId == channel.id && isLiveStream && !isRestartedVodMode &&
+            (activeStreamUrl != null || isResolvingStream)
+        previewFocusedChannel = null
+        applyImmediateChannelLoad(
+            channel = channel,
+            openFullscreen = forceFullscreen || (alreadyLoaded && openFullscreenIfSame)
+        )
+    }
+
+    fun selectManualSource(index: Int) {
+        val ch = activeChannel ?: return
+        if (index !in streamSources.indices) return
+        isRestartedVodMode = false
+        restartedVodSeekMs = -1L
+        isLiveStream = true
+        loadChannelSourceAt(ch, streamSources, index, "Fuente ${index + 1} seleccionada")
+    }
+
+    fun restartMatchingVod(match: VodRestartMatch) {
+        val ch = activeChannel ?: return
+        youtubeResolveJob?.cancel()
+        youtubeResolveJob = null
+        isResolvingStream = false
+        customErrorMessage = null
+        statusNotice = "Reiniciando desde 0:00 (${match.sourceLabel})"
+        isRestartedVodMode = true
+        restartedVodSeekMs = 0L
+        isLiveStream = false
+        activeVodSynopsis = match.synopsis
+        activeStreamTitle = match.displayTitle
+        activeStreamSource = match.sourceLabel
+
+        if (match.streamUrl.isNotBlank()) {
+            activeStreamId = match.movie?.id ?: match.series?.id ?: ch.id
+            activeStreamUrl = match.streamUrl
+        } else if (match.series != null) {
+            val ser = match.series
+            scope.launch {
+                isResolvingStream = true
+                val detail = CatalogRepository.fetchSeriesDetail(httpClient, jsonParser, ser)
+                val firstEp = detail?.seasons?.firstOrNull()?.episodes?.firstOrNull()
+                isResolvingStream = false
+                if (!isRestartedVodMode || activeChannel?.id != ch.id) return@launch
+                if (firstEp != null && firstEp.effectiveUrl.isNotBlank()) {
+                    activeStreamId = firstEp.id
+                    activeStreamTitle = "${ser.title} - E${firstEp.num} ${firstEp.title}"
+                    activeStreamUrl = firstEp.effectiveUrl
+                } else {
+                    isRestartedVodMode = false
+                    restartedVodSeekMs = -1L
+                    isLiveStream = true
+                    statusNotice = null
+                    Toast.makeText(context, "VOD sin episodios disponibles ahora", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    fun returnToLiveFromRestartedVod() {
+        val ch = activeChannel ?: return
+        isRestartedVodMode = false
+        restartedVodSeekMs = -1L
+        activeVodSynopsis = ""
+        isLiveStream = true
+        applyImmediateChannelLoad(ch, openFullscreen = isFullscreen)
+    }
+
+    fun switchToPreviousChannel() {
+        val prevId = previousChannelId ?: recentChannelIds.getOrNull(1) ?: return
+        val target = channels.firstOrNull { it.id == prevId } ?: return
+        tuneChannel(target, openFullscreenIfSame = false, forceFullscreen = false)
+    }
+
+    fun zapRelative(delta: Int) {
+        if (visibleLiveChannels.isEmpty()) return
+        val currentIdx = visibleLiveChannels.indexOfFirst { it.id == activeChannel?.id }
+        val targetIdx = if (currentIdx < 0) 0 else (currentIdx + delta + visibleLiveChannels.size) % visibleLiveChannels.size
+        tuneChannel(visibleLiveChannels[targetIdx], openFullscreenIfSame = false)
+    }
+
+    fun playVod(
+        id: String,
+        url: String,
+        title: String,
+        category: String = "VOD",
+        origin: String = "",
+        source: String = "VOD",
+        nativeRes: String = "Auto",
+        poster: String? = null,
+        synopsis: String = "",
+        favType: FavoriteEntityType? = FavoriteEntityType.MOVIES,
+        favId: String? = id,
+        episodePlaylist: List<SeriesEpisodeEntry> = emptyList(),
+        episodeIndex: Int = -1
+    ) {
+        youtubeResolveJob?.cancel()
+        youtubeResolveJob = null
+        previewFocusedChannel = null
+        activeChannel = null
+        streamSources = emptyList()
+        activeSourceIndex = 0
+        isResolvingStream = false
+        statusNotice = null
+        customErrorMessage = null
+        isRestartedVodMode = false
+        restartedVodSeekMs = -1L
+        activeVodSynopsis = synopsis
+        activeVodFavoriteType = favType
+        activeVodFavoriteId = favId
+        activeEpisodePlaylist = episodePlaylist
+        activeEpisodeIndex = episodeIndex
+        if (episodePlaylist.isNotEmpty()) {
+            playlistLoadSeq++
+        }
+        activeStreamId = id
+        activeStreamUrl = url
+        activeStreamTitle = title
+        activeStreamCategory = category
+        activeStreamOrigin = origin
+        activeStreamSource = source
+        activeStreamNativeRes = nativeRes
+        activeStreamIsAbr = false
+        activeStreamLogo = poster
+        isLiveStream = false
+        isFullscreen = true
+    }
+
+    fun playSeriesEntryAt(playlist: List<SeriesEpisodeEntry>, index: Int) {
+        val entry = playlist.getOrNull(index) ?: return
+        val ep = entry.episode
+        val epSynopsis = ep.synopsis.ifBlank { entry.seriesSynopsis }
+        val fullSynopsis = buildString {
+            append("${entry.seriesTitle} — Temporada ${entry.seasonNumber}, Episodio ${ep.num}: ${ep.title}")
+            if (epSynopsis.isNotBlank()) {
+                append("\n\n")
+                append(epSynopsis)
+            }
+        }
+        playVod(
+            id = ep.id,
+            url = ep.effectiveUrl,
+            title = "${entry.seriesTitle} - T${entry.seasonNumber}:E${ep.num} ${ep.title}",
+            category = "Series y Novelas",
+            origin = entry.seriesOrigin,
+            source = "VOD Series",
+            nativeRes = "Auto",
+            poster = entry.seriesPoster.ifBlank { null },
+            synopsis = fullSynopsis,
+            favType = FavoriteEntityType.SERIES,
+            favId = entry.seriesId,
+            episodePlaylist = playlist,
+            episodeIndex = index
+        )
+    }
+
+    fun playNextEpisode() {
+        val p = playerController.exoPlayer
+        if (p.hasNextMediaItem()) {
+            p.seekToNextMediaItem()
+            p.playWhenReady = true
+            return
+        }
+        val nextIdx = activeEpisodeIndex + 1
+        if (nextIdx in activeEpisodePlaylist.indices) {
+            playSeriesEntryAt(activeEpisodePlaylist, nextIdx)
+        }
+    }
+
+    fun playPreviousEpisode() {
+        val p = playerController.exoPlayer
+        if (p.hasPreviousMediaItem()) {
+            p.seekToPreviousMediaItem()
+            p.playWhenReady = true
+            return
+        }
+        val prevIdx = activeEpisodeIndex - 1
+        if (prevIdx in activeEpisodePlaylist.indices) {
+            playSeriesEntryAt(activeEpisodePlaylist, prevIdx)
+        }
+    }
+
+    fun cycleAspectMode() {
+        val next = aspectMode.next()
+        AppPreferencesStore.setAspectMode(context, next)
+        Toast.makeText(context, "Pantalla: ${next.label}", Toast.LENGTH_SHORT).show()
+    }
+
+    fun loadSeriesDetail(item: SeriesIndexItem) {
+        scope.launch {
+            isLoadingSeriesDetail = true
+            val detail = CatalogRepository.fetchSeriesDetail(httpClient, jsonParser, item)
+            activeSeriesDetail = detail ?: SeriesDetailResponse(
+                id = item.id,
+                title = item.title,
+                origin = item.effectiveCountry,
+                synopsis = item.synopsis.ifBlank { "Sin episodios disponibles en este momento." },
+                poster = item.poster,
+                seasons = item.effectiveSeasons
+            )
+            isLoadingSeriesDetail = false
+        }
+    }
+
+    fun triggerRefreshCatalog() {
+        if (isRefreshing) return
+        scope.launch {
+            loadCatalog(forceRefresh = true)
+        }
+    }
+
+    fun toggleHudBandwidth() {
+        val next = !hudBandwidthEnabled
+        hudBandwidthEnabled = next
+        FavoritesManager.setHudBandwidthEnabled(context, next)
+    }
+
+    fun cycleSleepTimer() {
+        sleepTimerMinutes = when (sleepTimerMinutes) {
+            0 -> 30
+            30 -> 60
+            60 -> 90
+            else -> 0
+        }
+    }
+
+    if (isTelevision) {
+        LeanbackTvScreen(
+            playerController = playerController,
+            playbackState = playbackState,
+            telemetry = telemetry,
+            isLoading = isLoading,
+            isRefreshing = isRefreshing,
+            isLoadingSeriesDetail = isLoadingSeriesDetail,
+            catalogSourceLabel = catalogSourceLabel,
+            plutoRegionCode = plutoRegionCode,
+            plutoClientIp = plutoClientIp,
+            hudBandwidthEnabled = hudBandwidthEnabled,
+            sleepTimerMinutes = sleepTimerMinutes,
+            sleepRemainingMin = sleepRemainingMin,
+            epgByChannel = epgByChannel,
+            epgCoveragePct = epgCoveragePct,
+            v1RescuedCount = v1RescuedCount,
+            resolutionCache = resolutionCache,
+            channels = channels,
+            movies = movies,
+            seriesList = seriesList,
+            searchCatalogIndex = searchCatalogIndex,
+            activeSeriesDetail = activeSeriesDetail,
+            selectedTab = selectedTab,
+            selectedOrigin = selectedOrigin,
+            selectedCategory = selectedCategory,
+            searchQuery = searchQuery,
+            favoriteChannelIds = favoriteChannelIds,
+            favoriteMovieIds = favoriteMovieIds,
+            favoriteSeriesIds = favoriteSeriesIds,
+            recentChannelIds = recentChannelIds,
+            hasPreviousChannel = previousChannelId != null || recentChannelIds.size >= 2,
+            activeStreamId = activeStreamId.orEmpty(),
+            activeStreamTitle = activeStreamTitle,
+            activeStreamCategory = activeStreamCategory,
+            activeStreamOrigin = activeStreamOrigin,
+            activeStreamSource = activeStreamSource,
+            activeStreamNativeRes = activeStreamNativeRes,
+            activeStreamIsAbr = activeStreamIsAbr,
+            activeStreamLogo = activeStreamLogo,
+            activeChannel = activeChannel,
+            isLiveStream = isLiveStream,
+            isFullscreen = isFullscreen,
+            streamSources = streamSources,
+            activeSourceIndex = activeSourceIndex,
+            isResolvingStream = isResolvingStream,
+            statusNotice = statusNotice,
+            customErrorMessage = customErrorMessage,
+            isRestartedVod = isRestartedVodMode,
+            activeVodSynopsis = activeVodSynopsis,
+            aspectMode = aspectMode,
+            activeVodFavoriteType = activeVodFavoriteType,
+            activeVodFavoriteId = activeVodFavoriteId,
+            hasPrevEpisode = !isLiveStream && !isRestartedVodMode && activeEpisodeIndex > 0,
+            hasNextEpisode = !isLiveStream && !isRestartedVodMode && activeEpisodeIndex in 0 until (activeEpisodePlaylist.size - 1),
+            nextEpisodeTitle = activeEpisodePlaylist.getOrNull(activeEpisodeIndex + 1)?.let {
+                "T${it.seasonNumber}:E${it.episode.num} ${it.episode.title}"
+            }.orEmpty(),
+            imageLoader = imageLoader,
+            onSelectTab = { tab ->
+                if (tab == MainTab.REFRESH) {
+                    triggerRefreshCatalog()
+                } else {
+                    selectedTab = tab
+                    activeSeriesDetail = null
+                }
+            },
+            onSelectOrigin = { selectedOrigin = it },
+            onSelectCategory = { selectedCategory = it },
+            onSearchQueryChange = { searchQuery = it },
+            onStartVoiceSearch = { startVoiceSearch() },
+            onToggleChannelFavorite = { chId ->
+                favoriteChannelIds = FavoritesManager.toggleChannelFavorite(context, chId)
+            },
+            onToggleMovieFavorite = { mId ->
+                favoriteMovieIds = FavoritesManager.toggleMovieFavorite(context, mId)
+            },
+            onToggleSeriesFavorite = { sId ->
+                favoriteSeriesIds = FavoritesManager.toggleSeriesFavorite(context, sId)
+            },
+            onToggleHudBandwidth = { toggleHudBandwidth() },
+            onCycleSleepTimer = { cycleSleepTimer() },
+            onCycleAspectMode = { cycleAspectMode() },
+            onRefreshCatalog = { triggerRefreshCatalog() },
+            onPreviewChannelFocus = { ch -> onPreviewChannelFocus(ch) },
+            onTuneChannel = { ch, sameOpensFs -> tuneChannel(ch, sameOpensFs) },
+            onTuneAndFullscreen = { ch -> tuneChannel(ch, openFullscreenIfSame = false, forceFullscreen = true) },
+            onSwitchPreviousChannel = { switchToPreviousChannel() },
+            onZapRelative = { delta -> zapRelative(delta) },
+            onSelectSource = { idx -> selectManualSource(idx) },
+            onRestartMatchingVod = { match -> restartMatchingVod(match) },
+            onReturnToLive = { returnToLiveFromRestartedVod() },
+            onSkipPreviousEpisode = { playPreviousEpisode() },
+            onSkipNextEpisode = { playNextEpisode() },
+            onPlayVodWithSynopsis = { id, url, title, cat, origin, src, res, poster, synopsis, favType, favId ->
+                playVod(id, url, title, cat, origin, src, res, poster, synopsis, favType, favId)
+            },
+            onPlayVod = { id, url, title, cat, origin, src, res, poster ->
+                playVod(id, url, title, cat, origin, src, res, poster)
+            },
+            onPlaySeriesPlaylist = { playlist, idx ->
+                playSeriesEntryAt(playlist, idx)
+            },
+            onSelectSeries = { item -> loadSeriesDetail(item) },
+            onCloseSeriesDetail = { activeSeriesDetail = null },
+            onSetFullscreen = { fs ->
+                isFullscreen = fs
+                if (!fs && (!isLiveStream || isRestartedVodMode)) {
+                    isRestartedVodMode = false
+                    activeStreamUrl = null
+                    activeEpisodePlaylist = emptyList()
+                    activeEpisodeIndex = -1
+                    playerController.releaseDecodersForCatalogReturn()
+                    AppRuntimeResources.purgeImageMemoryCache(context)
+                }
+            },
+            onExitApp = { exitAppCleanly() }
+        )
+    } else {
+        MobileScreen(
+            playerController = playerController,
+            exoPlayer = playerController.exoPlayer,
+            playbackState = playbackState,
+            telemetry = telemetry,
+            hudBandwidthEnabled = hudBandwidthEnabled,
+            epgByChannel = epgByChannel,
+            resolutionCache = resolutionCache,
+            isLoading = isLoading,
+            isRefreshing = isRefreshing,
+            channels = channels,
+            movies = movies,
+            seriesList = seriesList,
+            searchCatalogIndex = searchCatalogIndex,
+            activeSeriesDetail = activeSeriesDetail,
+            selectedTab = selectedTab,
+            selectedOrigin = selectedOrigin,
+            selectedCategory = selectedCategory,
+            searchQuery = searchQuery,
+            favoriteChannelIds = favoriteChannelIds,
+            favoriteMovieIds = favoriteMovieIds,
+            favoriteSeriesIds = favoriteSeriesIds,
+            recentChannelIds = recentChannelIds,
+            activeStreamUrl = activeStreamUrl,
+            activeStreamTitle = activeStreamTitle,
+            activeChannel = activeChannel,
+            isLiveStream = isLiveStream,
+            isFullscreen = isFullscreen,
+            isResolvingStream = isResolvingStream,
+            statusNotice = statusNotice,
+            customErrorMessage = customErrorMessage,
+            imageLoader = imageLoader,
+            onSelectTab = { tab ->
+                if (tab == MainTab.REFRESH) {
+                    triggerRefreshCatalog()
+                } else {
+                    selectedTab = tab
+                    activeSeriesDetail = null
+                }
+            },
+            onSelectOrigin = { selectedOrigin = it },
+            onSelectCategory = { selectedCategory = it },
+            onSearchQueryChange = { searchQuery = it },
+            onStartVoiceSearch = { startVoiceSearch() },
+            onToggleChannelFavorite = { chId ->
+                favoriteChannelIds = FavoritesManager.toggleChannelFavorite(context, chId)
+            },
+            onToggleMovieFavorite = { mId ->
+                favoriteMovieIds = FavoritesManager.toggleMovieFavorite(context, mId)
+            },
+            onToggleSeriesFavorite = { sId ->
+                favoriteSeriesIds = FavoritesManager.toggleSeriesFavorite(context, sId)
+            },
+            onRefreshCatalog = { triggerRefreshCatalog() },
+            onTuneChannel = { ch -> tuneChannel(ch, false) },
+            onPlayVod = { id, url, title, cat, origin, src, res, poster ->
+                playVod(id, url, title, cat, origin, src, res, poster)
+            },
+            onSelectSeries = { item -> loadSeriesDetail(item) },
+            onCloseSeriesDetail = { activeSeriesDetail = null },
+            onSetFullscreen = { fs ->
+                isFullscreen = fs
+                if (!fs && (!isLiveStream || isRestartedVodMode)) {
+                    isRestartedVodMode = false
+                    activeStreamUrl = null
+                    playerController.releaseDecodersForCatalogReturn()
+                    AppRuntimeResources.purgeImageMemoryCache(context)
+                }
+            }
+        )
     }
 }

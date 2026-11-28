@@ -1,0 +1,41 @@
+name: Actualizar Catálogo TV, EPG y VOD
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio completo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Python 3.12
+        uses: setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias HTTP asíncronas
+        run: python -m pip install --upgrade pip aiohttp
+
+      - name: Ejecutar build_catalog.py (TV + EPG + VOD)
+        run: python3 build_catalog.py
+
+      - name: Publicar cambios en dist/
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/
+          if git diff --cached --quiet; then
+            echo "Sin cambios en el catálogo."
+          else
+            git commit -m "chore(catalog): actualización automática TV, EPG y VOD cada 6h [skip ci]"
+            git push
+          fi

@@ -1,0 +1,25 @@
+Actualiza "XPluto TV" en ~/auditoria-repos/proyecto-tv de v2.1.0 a v2.2.0 de forma 100% autonoma, conservando EPG, favoritos previos, Star Trek pre-fijados, microfono nativo, ciclo de vida limpio, D-Pad sin bloqueos, marca XPluto TV y firma debug.keystore:
+
+FASE 0 - FIRMA Y DATOS:
+- Verifica que ~/.android/debug.keystore mantenga el mismo SHA-1 de v2.1. Conserva applicationId "ve.cleanroom.xplutotv" y todas las claves de SharedPreferences de favoritos/recientes/HUD.
+
+FASE 1 - CATALOGO GLOBAL SATELITAL, BACKUP_URLS Y YOUTUBE LIVE (build_catalog.py):
+1. Tope 1,500 canales en espanol integrando: 21 paises hispanos de iptv-org (ve,es,mx,ar,co,cl,pe,ec,uy,py,bo,do,cr,pa,pr,gt,hn,sv,ni,cu), languages/spa.m3u, Free-TV/IPTV, TDTChannels, Pluto (es,mx,ar,cl,us,ca), Samsung (es,mx,us,ca), Plex (es,mx,us), DistroTV, Roku, Xumo, Runtime/Canela/Rakuten. Etiqueta cinturon satelital (Hispasat/Astra, Tupac Katari, ARSAT, Eutelsat, Galaxy 19) o plataforma FAST.
+2. Deduplicacion inteligente: si un canal tiene varios streams vivos, NO dupliques filas. Ordena de mayor a menor resolucion (2160p>1080p>720p>576p>480p>360p>Auto, priorizando abr=true y HTTPS). Deja el mejor en "url" y guarda hasta 3 respaldos en "backup_urls": [{"url","res","source"}].
+3. Anade 12 canales oficiales de YouTube Live en espanol ("stream_type":"youtube_live", "yt_channel_id") sin descartarlos en Cloud Shell: DW Espanol (UCjpdPMightZOzuc6peBPopoQ), France 24 ES (UCUdOoVWuWmgo1wByzcsyKDQ), TN (UCj6PcyLvpnIRT_2W_mwa9Aw), C5N (UCFgk2Q2mVO1BklRQhSv6p0w), Milenio (UCFxHplbcoJK9m70c4VyTIxg), Foro TV (UCUsm-fannqOY02PNN67C0KA), Meganoticias (UCkccyEbqhhM3uKOI6Shm-4Q), Caracol (UC2Xq2PK-got3Rtz9ZJ32hLQ), 24H TVN (UCTXNz3gjAypWp3EhlIATEJQ), RTVE Noticias (UC7TNsH278d_B5X51a_xN1vQ), Euronews ES (UCyoGb3SMlTlGMJS3mt5r7cQ), A24 (UCR9120YBAqMfntqgRTKmkjQ).
+4. Ejecuta python3 build_catalog.py y copia los 5 JSON de dist/ a app/src/main/assets/.
+
+FASE 2 - UX PANTALLA COMPLETA PLUTO TV + OVERSCAN + FAILOVER + YOUTUBE RESOLVER:
+1. Overscan fix (TV Safe Area): aplica paddingHorizontal=32.dp y paddingVertical=20.dp al HUD superior derecho de ancho de banda y a todo el OSD inferior de pantalla completa para que nada se recorte en los bordes del TV.
+2. Pantalla completa estilo Pluto TV (PlayerComponents.kt): conserva zapping con Arriba/Abajo y CH+/CH- y todo el OSD EPG actual. Al pulsar DPAD_RIGHT (Derecha) u OK, despliega el OSD y enfoca una fila de botones compactos JUSTO ENCIMA DEL FINAL DERECHO DE LA BARRA DE PROGRESO:
+   - [Info / Fuentes]: sinopsis extendida, pistas audio/subtitulos, calidad ABR y selector manual de backup_urls (Fuente 1, Fuente 2...).
+   - [Favorito]: agrega/quita el canal actual en FavoritesManager con 1 toque en OK sin salir de pantalla completa.
+   - [Reiniciar VOD] / [Ver en Vivo]: cruza el titulo EPG actual (normalizado sin tildes) con Pluto VOD y Archive.org. Si coincide, permite reiniciar desde 0:00 en VOD con SeekBar y cambia el boton a [Ver en Vivo] para volver al directo. Ocultar si no hay VOD coincidente.
+   - Izquierda en el primer boton o Atras oculta el OSD; segundo Atras vuelve a la guia en el mismo indice. Auto-ocultado en 8s reiniciando al mover foco.
+3. Failover automatico: si falla "url" primaria, el Watchdog salta automaticamente a backup_urls ("Cambiando a Fuente 2..."). En la guia muestra badge "+N" si tiene respaldos.
+4. Crea YouTubeLiveResolver.kt (Dispatchers.IO): resuelve /channel/{id}/live via InnerTube (ANDROID_TV/IOS/WEB) desde la IP del Onn 4K Pro para extraer hlsManifestUrl; si falla/offline muestra aviso limpio sin bloquear el D-Pad.
+5. Actualiza app/build.gradle.kts a versionName="2.2.0" y versionCode=4.
+
+FASE 3 - COMPILACION Y ENTREGA:
+- Verifica ciclo de vida estricto (ON_PAUSE/ON_STOP sin audio residual), compila ./gradlew assembleDebug, audita con aapt dump badging, apksigner verify --verbose y zipalign -c -v 4.
+- Copia a ~/XPlutoTV-v2.2.apk y entrega reporte final (SHA-1, canales totales y con backup_urls, distribucion satelital/FAST y comando cloudshell download ~/XPlutoTV-v2.2.apk).

@@ -1,0 +1,19 @@
+<lint-module
+    format="1"
+    dir="/home/manuelpildain1936/auditoria-repos/proyecto-tv/app"
+    name=":app"
+    type="APP"
+    maven="XPlutoTV:app:unspecified"
+    agpVersion="8.7.0"
+    buildFolder="build"
+    bootClassPath="/home/manuelpildain1936/android-sdk/platforms/android-35/android.jar:/home/manuelpildain1936/android-sdk/build-tools/34.0.0/core-lambda-stubs.jar"
+    javaSourceLevel="17"
+    compileTarget="android-35"
+    neverShrinking="true">
+  <lintOptions
+      abortOnError="true"
+      absolutePaths="true"
+      checkReleaseBuilds="true"
+      explainIssues="true"/>
+  <variant name="release"/>
+</lint-module>
