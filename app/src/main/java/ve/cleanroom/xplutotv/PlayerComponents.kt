@@ -35,6 +35,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -1770,12 +1771,18 @@ fun EpgScheduleOverlay(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isNow) Color(0xFF1F2B44) else Color(0xFF161E31))
+                                .shadow(
+                                    elevation = if (focused) 10.dp else 0.dp,
+                                    shape = RoundedCornerShape(14.dp),
+                                    ambientColor = Color(0xFF88D6F2),
+                                    spotColor = Color(0xFF88D6F2)
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (focused) Color(0xFF252A34) else if (isNow) Color(0xFF1B1F29) else Color(0xFF16181E))
                                 .border(
-                                    width = if (focused) 2.dp else if (isNow) 1.dp else 0.dp,
-                                    color = if (focused) Color.White else if (isNow) Color(0xFFFFD700) else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
+                                    width = if (focused) 2.5.dp else 0.dp,
+                                    color = if (focused) Color(0xFF88D6F2) else Color.Transparent,
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 .onFocusChanged { focused = it.isFocused }
                                 .focusable()
@@ -2078,9 +2085,9 @@ private fun DisplayMetricCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1A2336))
-            .padding(11.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF16181E))
+            .padding(12.dp)
     ) {
         Text(
             text = label,
@@ -2114,11 +2121,17 @@ private fun TrackSelectRow(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(8.dp),
+                ambientColor = Color(0xFF88D6F2),
+                spotColor = Color(0xFF88D6F2)
+            )
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color(0xFF21314F) else if (focused) Color(0xFF1D273E) else Color(0xFF171F32))
+            .background(if (focused) Color(0xFF252A34) else if (selected) Color(0xFF1E2430) else Color(0xFF16181E))
             .border(
-                width = if (focused) 2.5.dp else if (selected) 1.dp else 0.dp,
-                color = if (focused) Color(0xFF88D6F2) else if (selected) Color(0xFFFFD700) else Color.Transparent,
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) Color(0xFF88D6F2) else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2158,17 +2171,23 @@ fun TvActionButton(
         contentAlignment = Alignment.Center,
         modifier = baseMod
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(8.dp),
+                ambientColor = Color(0xFF88D6F2),
+                spotColor = Color(0xFF88D6F2)
+            )
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> Color(0xFFFFD700)
+                    focused -> Color(0xFF252A34)
                     highlighted -> Color(0xFF21314F)
-                    else -> Color(0xFF1B2438)
+                    else -> Color(0xFF16181E)
                 }
             )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) Color(0xFF88D6F2) else if (highlighted) MaterialTheme.colorScheme.secondary else Color(0xFF2D3C5C),
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) Color(0xFF88D6F2) else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2178,7 +2197,7 @@ fun TvActionButton(
     ) {
         Text(
             text = label,
-            color = if (focused) Color.Black else Color.White,
+            color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -2204,18 +2223,24 @@ private fun CompactOsdButton(
         contentAlignment = Alignment.Center,
         modifier = baseMod
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(7.dp))
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(8.dp),
+                ambientColor = Color(0xFF88D6F2),
+                spotColor = Color(0xFF88D6F2)
+            )
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> Color(0xFFFFD700)
+                    focused -> Color(0xFF252A34)
                     highlighted -> Color(0xFF1F3452)
-                    else -> Color(0xE6141C2E)
+                    else -> Color(0xE616181E)
                 }
             )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) Color(0xFF88D6F2) else if (highlighted) MaterialTheme.colorScheme.secondary else Color(0xFF3A4E73),
-                shape = RoundedCornerShape(7.dp)
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) Color(0xFF88D6F2) else Color.Transparent,
+                shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged {
                 focused = it.isFocused
@@ -2245,7 +2270,7 @@ private fun CompactOsdButton(
     ) {
         Text(
             text = label,
-            color = if (focused) Color.Black else Color.White,
+            color = Color.White,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1

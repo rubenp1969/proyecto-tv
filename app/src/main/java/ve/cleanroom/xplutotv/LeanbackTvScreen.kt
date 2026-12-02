@@ -38,6 +38,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -89,8 +90,11 @@ import kotlin.math.sin
 
 private val BgObsidian = Color(0xFF070A11)
 private val PanelBg = Color(0xFF101727)
-private val CardBg = Color(0xFF162036)
-private val CardActiveBg = Color(0xFF213152)
+private val CardBg = Color(0xFF16181E)
+private val CardActiveBg = Color(0xFF252A34)
+private val EpgInactiveBg = Color(0xFF16181E)
+private val EpgFocusedBg = Color(0xFF252A34)
+private val EpgMutedText = Color(0xFFA0A0A0)
 private val FocusBorderCyan = Color(0xFF88D6F2)
 private val AccentGold = Color(0xFFFFD700)
 
@@ -1348,22 +1352,24 @@ private fun FloatingIconSidebarRail(
                         .fillMaxWidth()
                         .height(42.dp)
                         .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .clip(RoundedCornerShape(10.dp))
+                        .shadow(
+                            elevation = if (focused) 10.dp else 0.dp,
+                            shape = RoundedCornerShape(8.dp),
+                            ambientColor = FocusBorderCyan,
+                            spotColor = FocusBorderCyan
+                        )
+                        .clip(RoundedCornerShape(8.dp))
                         .background(
                             when {
-                                focused -> CardActiveBg
+                                focused -> EpgFocusedBg
                                 active -> Color(0x44FFD700)
-                                else -> Color(0x55101727)
+                                else -> Color(0x5516181E)
                             }
                         )
                         .border(
-                            width = if (focused) 2.5.dp else if (active) 1.dp else 0.dp,
-                            color = when {
-                                focused -> FocusBorderCyan
-                                active -> AccentGold
-                                else -> Color.Transparent
-                            },
-                            shape = RoundedCornerShape(10.dp)
+                            width = if (focused) 2.5.dp else 0.dp,
+                            color = if (focused) FocusBorderCyan else Color.Transparent,
+                            shape = RoundedCornerShape(8.dp)
                         )
                         .onFocusChanged { focused = it.isFocused }
                         .focusable()
@@ -1712,12 +1718,18 @@ private fun TwoZoneLiveEpgLayout(
                     Box(
                         modifier = Modifier
                             .graphicsLayer { scaleX = cScale; scaleY = cScale }
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (countryBtnFocused) CardActiveBg else CardBg)
+                            .shadow(
+                                elevation = if (countryBtnFocused) 10.dp else 0.dp,
+                                shape = RoundedCornerShape(8.dp),
+                                ambientColor = FocusBorderCyan,
+                                spotColor = FocusBorderCyan
+                            )
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (countryBtnFocused) EpgFocusedBg else EpgInactiveBg)
                             .border(
-                                width = if (countryBtnFocused) 2.5.dp else 1.dp,
-                                color = if (countryBtnFocused) FocusBorderCyan else Color(0xFF283552),
-                                shape = RoundedCornerShape(5.dp)
+                                width = if (countryBtnFocused) 2.5.dp else 0.dp,
+                                color = if (countryBtnFocused) FocusBorderCyan else Color.Transparent,
+                                shape = RoundedCornerShape(8.dp)
                             )
                             .onFocusChanged { countryBtnFocused = it.isFocused }
                             .focusable()
@@ -1754,12 +1766,18 @@ private fun TwoZoneLiveEpgLayout(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .shadow(
+                                    elevation = if (focused) 10.dp else 0.dp,
+                                    shape = RoundedCornerShape(8.dp),
+                                    ambientColor = FocusBorderCyan,
+                                    spotColor = FocusBorderCyan
+                                )
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
                                     when {
+                                        focused -> EpgFocusedBg
                                         selected -> AccentGold
-                                        focused -> CardActiveBg
-                                        else -> CardBg
+                                        else -> EpgInactiveBg
                                     }
                                 )
                                 .border(
@@ -1779,7 +1797,7 @@ private fun TwoZoneLiveEpgLayout(
                         ) {
                             Text(
                                 text = cat,
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected && !focused) Color.Black else if (focused) Color.White else EpgMutedText,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -1788,7 +1806,7 @@ private fun TwoZoneLiveEpgLayout(
                             )
                             Text(
                                 text = "$count",
-                                color = if (selected) Color(0xFF1F2937) else Color(0xFF90A4AE),
+                                color = if (selected && !focused) Color(0xFF1F2937) else EpgMutedText,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1852,22 +1870,24 @@ private fun TwoZoneLiveEpgLayout(
                                     .fillMaxWidth()
                                     .height(54.dp)
                                     .graphicsLayer { scaleX = scale; scaleY = scale }
-                                    .clip(RoundedCornerShape(9.dp))
+                                    .shadow(
+                                        elevation = if (focused) 10.dp else 0.dp,
+                                        shape = RoundedCornerShape(14.dp),
+                                        ambientColor = FocusBorderCyan,
+                                        spotColor = FocusBorderCyan
+                                    )
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(
                                         when {
-                                            isPlaying -> CardActiveBg
-                                            focused -> Color(0xFF1C2944)
-                                            else -> CardBg
+                                            focused -> EpgFocusedBg
+                                            isPlaying -> Color(0xFF1D222D)
+                                            else -> EpgInactiveBg
                                         }
                                     )
                                     .border(
-                                        width = if (focused) 2.5.dp else if (isPlaying) 1.dp else 0.dp,
-                                        color = when {
-                                            focused -> FocusBorderCyan
-                                            isPlaying -> AccentGold
-                                            else -> Color.Transparent
-                                        },
-                                        shape = RoundedCornerShape(9.dp)
+                                        width = if (focused) 2.5.dp else 0.dp,
+                                        color = if (focused) FocusBorderCyan else Color.Transparent,
+                                        shape = RoundedCornerShape(14.dp)
                                     )
                                     .focusRequester(req)
                                     .onFocusChanged {
@@ -2039,18 +2059,17 @@ private fun EpgScheduleBlock(
             .width(widthDp.dp)
             .fillMaxHeight()
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(8.dp))
-            .background(
-                when {
-                    focused -> CardActiveBg
-                    isCurrent && isPlayingChannel -> Color(0xFF1F2F4F)
-                    isCurrent -> Color(0xFF1A2640)
-                    else -> CardBg
-                }
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(8.dp),
+                ambientColor = FocusBorderCyan,
+                spotColor = FocusBorderCyan
             )
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (focused) EpgFocusedBg else EpgInactiveBg)
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) FocusBorderCyan else if (isCurrent && isPlayingChannel) AccentGold else Color(0xFF26334E),
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2060,14 +2079,14 @@ private fun EpgScheduleBlock(
     ) {
         Text(
             text = timeRange,
-            color = if (isCurrent) AccentGold else MaterialTheme.colorScheme.secondary,
+            color = if (focused) FocusBorderCyan else if (isCurrent) AccentGold else EpgMutedText,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
         Text(
             text = title,
-            color = Color.White,
+            color = if (focused || isPlayingChannel) Color.White else EpgMutedText,
             fontSize = 12.sp,
             fontWeight = if (isCurrent || focused) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
@@ -2146,25 +2165,25 @@ private fun TwoZoneVodMoviesScreen(
 
         // ZONA INFERIOR (55%): Carruseles horizontales LazyRow de pósteres verticales 2:3
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.55f)
                 .focusRestorer()
         ) {
             items(rows, key = { "mov-shelf-${it.first}" }) { (rowTitle, itemsList) ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = rowTitle,
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 12.dp)
+                        modifier = Modifier.padding(start = 20.dp)
                     )
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(itemsList, key = { "${rowTitle}-${it.id}" }) { movie ->
@@ -2370,25 +2389,25 @@ private fun TwoZoneVodSeriesScreen(
         )
 
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.55f)
                 .focusRestorer()
         ) {
             items(rows, key = { "ser-shelf-${it.first}" }) { (rowTitle, itemsList) ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = rowTitle,
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 12.dp)
+                        modifier = Modifier.padding(start = 20.dp)
                     )
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(itemsList, key = { "${rowTitle}-${it.id}" }) { ser ->
@@ -2524,17 +2543,23 @@ private fun TvHeroButton(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(8.dp),
+                ambientColor = FocusBorderCyan,
+                spotColor = FocusBorderCyan
+            )
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> AccentGold
+                    focused -> EpgFocusedBg
                     primary -> Color(0xFF283A5E)
-                    else -> Color(0xCC151E31)
+                    else -> EpgInactiveBg
                 }
             )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) FocusBorderCyan else if (primary) AccentGold else Color(0xFF334466),
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2544,7 +2569,7 @@ private fun TvHeroButton(
     ) {
         Text(
             text = label,
-            color = if (focused) Color.Black else Color.White,
+            color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -2633,8 +2658,8 @@ private fun AlAireMiniGuideOverlay(
 
                 LazyRow(
                     state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRestorer()
@@ -2684,22 +2709,24 @@ private fun AlAireChannelCard(
             .width(210.dp)
             .height(98.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(12.dp))
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = FocusBorderCyan,
+                spotColor = FocusBorderCyan
+            )
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    focused -> Color(0xEE223357)
-                    isPlaying -> Color(0xDD1A2947)
-                    else -> Color(0xCC11192B)
+                    focused -> EpgFocusedBg
+                    isPlaying -> Color(0xE61D2330)
+                    else -> Color(0xE616181E)
                 }
             )
             .border(
-                width = if (focused) 2.5.dp else if (isPlaying) 1.5.dp else 1.dp,
-                color = when {
-                    focused -> FocusBorderCyan
-                    isPlaying -> AccentGold
-                    else -> Color(0xFF283552)
-                },
-                shape = RoundedCornerShape(12.dp)
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
+                shape = RoundedCornerShape(14.dp)
             )
             .onFocusChanged { focused = it.isFocused }
             .focusable()
@@ -2843,7 +2870,8 @@ private fun UnifiedSearchTvScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f).focusRestorer(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             if (matchingEpgPrograms.isNotEmpty()) {
                 item(key = "s-epg-hdr") {
@@ -2856,8 +2884,8 @@ private fun UnifiedSearchTvScreen(
                 }
                 item(key = "s-epg-row") {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(matchingEpgPrograms, key = { "${it.first.id}-${it.second.start}-${it.second.title}" }) { (ch, prog) ->
@@ -2867,12 +2895,18 @@ private fun UnifiedSearchTvScreen(
                                 modifier = Modifier
                                     .width(230.dp)
                                     .graphicsLayer { scaleX = scale; scaleY = scale }
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (focused) CardActiveBg else CardBg)
+                                    .shadow(
+                                        elevation = if (focused) 10.dp else 0.dp,
+                                        shape = RoundedCornerShape(14.dp),
+                                        ambientColor = FocusBorderCyan,
+                                        spotColor = FocusBorderCyan
+                                    )
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (focused) EpgFocusedBg else EpgInactiveBg)
                                     .border(
-                                        width = if (focused) 2.5.dp else 1.dp,
-                                        color = if (focused) FocusBorderCyan else Color(0xFF283552),
-                                        shape = RoundedCornerShape(10.dp)
+                                        width = if (focused) 2.5.dp else 0.dp,
+                                        color = if (focused) FocusBorderCyan else Color.Transparent,
+                                        shape = RoundedCornerShape(14.dp)
                                     )
                                     .onFocusChanged { focused = it.isFocused }
                                     .focusable()
@@ -2915,8 +2949,8 @@ private fun UnifiedSearchTvScreen(
                     Text("Sin canales coincidentes", color = Color(0xFF78909C), fontSize = 12.sp)
                 } else {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(matchingChannels, key = { it.id }) { ch ->
@@ -2949,8 +2983,8 @@ private fun UnifiedSearchTvScreen(
                     Text("Sin películas coincidentes", color = Color(0xFF78909C), fontSize = 12.sp)
                 } else {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(matchingMovies, key = { it.id }) { mov ->
@@ -2982,8 +3016,8 @@ private fun UnifiedSearchTvScreen(
                     Text("Sin series coincidentes", color = Color(0xFF78909C), fontSize = 12.sp)
                 } else {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(matchingSeries, key = { it.id }) { ser ->
@@ -3026,7 +3060,7 @@ private fun CommercialSettingsTvScreen(
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .focusRestorer(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         item(key = "set-header") {
             Row(
@@ -3052,7 +3086,7 @@ private fun CommercialSettingsTvScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                OriginBadge(origin = "XPluto TV v2.6.2")
+                OriginBadge(origin = "XPluto TV v2.6.3")
             }
         }
 
@@ -3101,8 +3135,8 @@ private fun CommercialSettingsTvScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.focusRestorer()
                 ) {
                     items(CatalogConstants.COUNTRY_FILTERS, key = { "set-c-$it" }) { country ->
@@ -3112,8 +3146,14 @@ private fun CommercialSettingsTvScreen(
                         Box(
                             modifier = Modifier
                                 .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .shadow(
+                                    elevation = if (focused) 10.dp else 0.dp,
+                                    shape = RoundedCornerShape(8.dp),
+                                    ambientColor = FocusBorderCyan,
+                                    spotColor = FocusBorderCyan
+                                )
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) AccentGold else if (focused) CardActiveBg else CardBg)
+                                .background(if (focused) EpgFocusedBg else if (selected) AccentGold else EpgInactiveBg)
                                 .border(
                                     width = if (focused) 2.5.dp else 0.dp,
                                     color = if (focused) FocusBorderCyan else Color.Transparent,
@@ -3164,11 +3204,17 @@ private fun SettingsActionTile(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = FocusBorderCyan,
+                spotColor = FocusBorderCyan
+            )
             .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) CardActiveBg else PanelBg)
+            .background(if (focused) EpgFocusedBg else EpgInactiveBg)
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) FocusBorderCyan else Color(0xFF23304A),
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
                 shape = RoundedCornerShape(14.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -3210,12 +3256,18 @@ private fun CompactChannelCard(
         modifier = Modifier
             .width(192.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) CardActiveBg else CardBg)
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = FocusBorderCyan,
+                spotColor = FocusBorderCyan
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) EpgFocusedBg else EpgInactiveBg)
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) FocusBorderCyan else Color(0xFF25324B),
-                shape = RoundedCornerShape(10.dp)
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
+                shape = RoundedCornerShape(14.dp)
             )
             .onFocusChanged { focused = it.isFocused }
             .focusable()
@@ -3258,16 +3310,23 @@ private fun LeanbackPosterCard(
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "posterScale")
 
-    Column(
+    Box(
         modifier = Modifier
-            .width(134.dp)
+            .width(150.dp)
+            .height(225.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) CardActiveBg else CardBg)
+            .shadow(
+                elevation = if (focused) 10.dp else 0.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = FocusBorderCyan,
+                spotColor = FocusBorderCyan
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(EpgInactiveBg)
             .border(
-                width = 2.5.dp,
+                width = if (focused) 2.5.dp else 0.dp,
                 color = if (focused) FocusBorderCyan else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(14.dp)
             )
             .onFocusChanged {
                 focused = it.isFocused
@@ -3275,55 +3334,14 @@ private fun LeanbackPosterCard(
             }
             .focusable()
             .clickable(onClick = onClick)
-            .padding(6.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(7.dp))
-                .background(Color(0xFF0D121D))
-        ) {
-            AsyncImage(
-                model = posterUrl,
-                imageLoader = imageLoader,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (origin.isNotBlank() && origin != "Otros") {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                ) {
-                    OriginBadge(origin = origin)
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(5.dp))
-        Text(
-            text = title,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-            modifier = if (focused) {
-                Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE)
-            } else {
-                Modifier.fillMaxWidth()
-            }
+        AsyncImage(
+            model = posterUrl,
+            imageLoader = imageLoader,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
-        if (sourceBadge.isNotBlank()) {
-            Text(
-                text = sourceBadge,
-                color = MaterialTheme.colorScheme.secondary,
-                fontSize = 9.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
 
@@ -3397,9 +3415,9 @@ fun ChannelLogoBox(
 fun OriginBadge(origin: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF1F2D3D))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(
             text = origin,

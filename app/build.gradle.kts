@@ -13,8 +13,8 @@ android {
         applicationId = "ve.cleanroom.xplutotv"
         minSdk = 23
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.6.2"
+        versionCode = 11
+        versionName = "2.6.3"
         resourceConfigurations += setOf("es")
     }
 
