@@ -8,7 +8,14 @@ package ve.cleanroom.xplutotv
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -18,9 +25,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,10 +42,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -65,29 +74,78 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
-import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private val BgObsidian = Color(0xFF080B12)
-private val RailBg = Color(0xFF0F172A)
-private val PanelBg = Color(0xFF111A2E)
-private val CardBg = Color(0xFF17223B)
-private val CardActiveBg = Color(0xFF213052)
+private val BgObsidian = Color(0xFF070A11)
+private val PanelBg = Color(0xFF101727)
+private val CardBg = Color(0xFF162036)
+private val CardActiveBg = Color(0xFF213152)
 private val FocusBorderCyan = Color(0xFF88D6F2)
+private val AccentGold = Color(0xFFFFD700)
 
 private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+private val TECH_NOISE_REGEX = Regex(
+    """(?i)(?:\s*Programas\s+Usados:.*$|\s*Remasterizada\s+usando\s+el\s+video\s+original.*?(?:\.|$)|\s*\b(?:Virtualdub|Avisynth|Apowersoft(?:\s+Video\s+Converter)?|Goldwave|MkvToolnix|XviD|DivX|DVDRip|BRRip|HDRip|x264|H264)\b[^.]*\.?)"""
+)
 
 private fun tvNormalizeText(raw: String): String {
     val decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD)
     return decomposed.replace(DIACRITICS_REGEX, "").lowercase().trim()
 }
+
+private fun cleanCommercialText(raw: String): String {
+    return raw.replace(TECH_NOISE_REGEX, "")
+        .replace(Regex("""\s+"""), " ")
+        .trim(' ', '.', '-', '•')
+}
+
+private data class VodHeroState(
+    val id: String,
+    val title: String,
+    val yearLabel: String,
+    val durationLabel: String,
+    val genre: String,
+    val origin: String,
+    val posterUrl: String,
+    val synopsis: String,
+    val isFavorite: Boolean,
+    val isSeries: Boolean,
+    val movie: MovieItem? = null,
+    val series: SeriesIndexItem? = null
+)
+
+private enum class TvRailKind {
+    SEARCH,
+    LIVE,
+    MOVIES,
+    SERIES,
+    SETTINGS
+}
+
+private data class TvRailEntry(
+    val kind: TvRailKind,
+    val tab: MainTab,
+    val label: String
+)
+
+private val TV_RAIL_ENTRIES = listOf(
+    TvRailEntry(TvRailKind.SEARCH, MainTab.SEARCH, "Buscar"),
+    TvRailEntry(TvRailKind.LIVE, MainTab.LIVE, "TV en Vivo"),
+    TvRailEntry(TvRailKind.MOVIES, MainTab.MOVIES, "Películas VOD"),
+    TvRailEntry(TvRailKind.SERIES, MainTab.SERIES, "Series VOD"),
+    TvRailEntry(TvRailKind.SETTINGS, MainTab.STATUS, "Ajustes")
+)
 
 @Composable
 fun LeanbackTvScreen(
@@ -180,6 +238,7 @@ fun LeanbackTvScreen(
     val exoPlayer = playerController.exoPlayer
     var osdTrigger by remember { mutableIntStateOf(0) }
     var showOsd by remember { mutableStateOf(true) }
+    var showAlAireMiniGuide by remember { mutableStateOf(false) }
     var isVodPaused by remember { mutableStateOf(false) }
     var currentPositionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -207,9 +266,7 @@ fun LeanbackTvScreen(
     }
 
     val channelFocusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
-    val quickActionFocusRequester = remember { FocusRequester() }
     var lastFocusedChannelIndex by remember { mutableIntStateOf(0) }
-    var isQuickPanelFocused by remember { mutableStateOf(false) }
     var wasFullscreen by remember { mutableStateOf(false) }
     var wasOverlayOpen by remember { mutableStateOf(false) }
 
@@ -229,7 +286,7 @@ fun LeanbackTvScreen(
                 else -> ch.cat == selectedCategory
             }
             val matchSearch = normQuery.isBlank() ||
-                tvNormalizeText("${ch.name} ${ch.cat} ${ch.effectiveCountry} ${ch.effectiveSource}").contains(normQuery)
+                tvNormalizeText("${ch.name} ${ch.cat} ${ch.effectiveCountry}").contains(normQuery)
             matchOrigin && matchCat && matchSearch
         }
     }
@@ -237,7 +294,7 @@ fun LeanbackTvScreen(
     val categoriesWithCount = remember(channels, selectedOrigin, favoriteChannelIds, normQuery) {
         val base = channels.filter { ch ->
             (selectedOrigin == "TODOS" || ch.effectiveCountry == selectedOrigin) &&
-                (normQuery.isBlank() || tvNormalizeText("${ch.name} ${ch.cat} ${ch.effectiveCountry} ${ch.effectiveSource}").contains(normQuery))
+                (normQuery.isBlank() || tvNormalizeText("${ch.name} ${ch.cat} ${ch.effectiveCountry}").contains(normQuery))
         }
         val counts = base.groupingBy { it.cat }.eachCount()
         val favCount = base.count { it.id in favoriteChannelIds }
@@ -263,7 +320,7 @@ fun LeanbackTvScreen(
                 else -> true
             }
             val matchSearch = normQuery.isBlank() ||
-                tvNormalizeText("${m.title} ${m.effectiveGenre} ${m.effectiveCountry} ${m.synopsis} ${m.source}").contains(normQuery)
+                tvNormalizeText("${m.title} ${m.effectiveGenre} ${m.effectiveCountry} ${m.synopsis}").contains(normQuery)
             matchOrigin && matchCat && matchSearch
         }
     }
@@ -278,7 +335,7 @@ fun LeanbackTvScreen(
                 else -> true
             }
             val matchSearch = normQuery.isBlank() ||
-                tvNormalizeText("${s.title} ${s.effectiveGenre} ${s.effectiveCountry} ${s.synopsis} ${s.source}").contains(normQuery)
+                tvNormalizeText("${s.title} ${s.effectiveGenre} ${s.effectiveCountry} ${s.synopsis}").contains(normQuery)
             matchOrigin && matchCat && matchSearch
         }
     }
@@ -287,14 +344,36 @@ fun LeanbackTvScreen(
     val favMovies = remember(movies, favoriteMovieIds) { movies.filter { it.id in favoriteMovieIds } }
     val favSeries = remember(seriesList, favoriteSeriesIds) { seriesList.filter { it.id in favoriteSeriesIds } }
 
-    val recentChannels = remember(channels, recentChannelIds) {
-        val byId = channels.associateBy { it.id }
-        recentChannelIds.mapNotNull { byId[it] }
+    // StateFlow inmediato para el Hero VOD superior sin recargar pantalla
+    val movieHeroMutableFlow = remember { MutableStateFlow<VodHeroState?>(null) }
+    val movieHeroStateFlow: StateFlow<VodHeroState?> = remember { movieHeroMutableFlow.asStateFlow() }
+    val seriesHeroMutableFlow = remember { MutableStateFlow<VodHeroState?>(null) }
+    val seriesHeroStateFlow: StateFlow<VodHeroState?> = remember { seriesHeroMutableFlow.asStateFlow() }
+
+    LaunchedEffect(filteredMovies, favoriteMovieIds) {
+        val current = movieHeroMutableFlow.value?.movie
+        val target = if (current != null && filteredMovies.any { it.id == current.id }) {
+            filteredMovies.first { it.id == current.id }
+        } else {
+            filteredMovies.firstOrNull()
+        }
+        movieHeroMutableFlow.value = target?.toHeroState(isFav = target.id in favoriteMovieIds)
+    }
+
+    LaunchedEffect(filteredSeries, favoriteSeriesIds) {
+        val current = seriesHeroMutableFlow.value?.series
+        val target = if (current != null && filteredSeries.any { it.id == current.id }) {
+            filteredSeries.first { it.id == current.id }
+        } else {
+            filteredSeries.firstOrNull()
+        }
+        seriesHeroMutableFlow.value = target?.toHeroState(isFav = target.id in favoriteSeriesIds)
     }
 
     val fullscreenFocusRequester = remember { FocusRequester() }
     val firstOsdButtonFocusRequester = remember { FocusRequester() }
     val playPauseFocusRequester = remember { FocusRequester() }
+    val alAireFirstFocusRequester = remember { FocusRequester() }
     var osdButtonsHaveFocus by remember { mutableStateOf(false) }
     var osdFocusRequestTick by remember { mutableIntStateOf(0) }
     val channelListState = rememberLazyListState()
@@ -317,6 +396,7 @@ fun LeanbackTvScreen(
         if (!isFullscreen) {
             isVodPaused = false
             showAutoNextCard = false
+            showAlAireMiniGuide = false
             return@LaunchedEffect
         }
         while (isFullscreen) {
@@ -366,12 +446,11 @@ fun LeanbackTvScreen(
     }
 
     val anyOverlayOpen = showDisplayOverlay || showInfoOverlay || showEpgOverlay || showSpeedOverlay || showCcOverlay
-
     val isVodNow = !isLiveStream || isRestartedVod
 
-    LaunchedEffect(showOsd, isFullscreen, osdTrigger, activeStreamTitle, isVodPaused, anyOverlayOpen) {
+    LaunchedEffect(showOsd, isFullscreen, osdTrigger, activeStreamTitle, isVodPaused, anyOverlayOpen, showAlAireMiniGuide) {
         if (isFullscreen && showOsd) {
-            if (!isVodPaused && !anyOverlayOpen) {
+            if (!isVodPaused && !anyOverlayOpen && !showAlAireMiniGuide) {
                 delay(5_000L)
                 showOsd = false
                 osdButtonsHaveFocus = false
@@ -379,16 +458,23 @@ fun LeanbackTvScreen(
         }
     }
 
-    LaunchedEffect(showOsd, isFullscreen, anyOverlayOpen) {
-        if (isFullscreen && !showOsd && !anyOverlayOpen) {
+    LaunchedEffect(showOsd, isFullscreen, anyOverlayOpen, showAlAireMiniGuide) {
+        if (isFullscreen && !showOsd && !anyOverlayOpen && !showAlAireMiniGuide) {
             osdButtonsHaveFocus = false
             delay(30L)
             runCatching { fullscreenFocusRequester.requestFocus() }
         }
     }
 
+    LaunchedEffect(showAlAireMiniGuide, isFullscreen) {
+        if (isFullscreen && showAlAireMiniGuide) {
+            delay(60L)
+            runCatching { alAireFirstFocusRequester.requestFocus() }
+        }
+    }
+
     LaunchedEffect(osdFocusRequestTick) {
-        if (osdFocusRequestTick > 0 && isFullscreen && showOsd && !anyOverlayOpen) {
+        if (osdFocusRequestTick > 0 && isFullscreen && showOsd && !anyOverlayOpen && !showAlAireMiniGuide) {
             delay(50L)
             if (isVodNow) {
                 runCatching { playPauseFocusRequester.requestFocus() }
@@ -399,7 +485,7 @@ fun LeanbackTvScreen(
     }
 
     LaunchedEffect(showOsd, isFullscreen) {
-        if (showOsd && isFullscreen && !anyOverlayOpen) {
+        if (showOsd && isFullscreen && !anyOverlayOpen && !showAlAireMiniGuide) {
             delay(50L)
             if (isVodNow) {
                 runCatching { playPauseFocusRequester.requestFocus() }
@@ -413,10 +499,12 @@ fun LeanbackTvScreen(
         if (isFullscreen) {
             wasFullscreen = true
             osdButtonsHaveFocus = false
+            showAlAireMiniGuide = false
             runCatching { fullscreenFocusRequester.requestFocus() }
         } else if (wasFullscreen) {
             wasFullscreen = false
             osdButtonsHaveFocus = false
+            showAlAireMiniGuide = false
             delay(80L)
             if (selectedTab == MainTab.LIVE) {
                 val idx = visibleChannels.indexOfFirst { it.id == activeChannel?.id }
@@ -450,42 +538,24 @@ fun LeanbackTvScreen(
         }
     }
 
-    // Único HierarchicalTvBackHandler determinista con anti-rebote de 200 ms
     BackHandler(enabled = true) {
         val now = System.currentTimeMillis()
-        if (now - lastBackHandledMs < 200L) {
-            return@BackHandler
-        }
+        if (now - lastBackHandledMs < 200L) return@BackHandler
         lastBackHandledMs = now
 
-        // 1. Cerrar overlays (Display -> Info -> EPG -> Selector Velocidad / Motor / CC)
-        if (showDisplayOverlay) {
-            showDisplayOverlay = false
-            return@BackHandler
-        }
-        if (showInfoOverlay) {
-            showInfoOverlay = false
-            return@BackHandler
-        }
-        if (showEpgOverlay) {
-            showEpgOverlay = false
-            return@BackHandler
-        }
-        if (showSpeedOverlay) {
-            showSpeedOverlay = false
-            return@BackHandler
-        }
-        if (showCcOverlay) {
-            showCcOverlay = false
-            return@BackHandler
-        }
-        if (showAutoNextCard) {
-            showAutoNextCard = false
-            autoNextDismissed = true
+        if (showDisplayOverlay) { showDisplayOverlay = false; return@BackHandler }
+        if (showInfoOverlay) { showInfoOverlay = false; return@BackHandler }
+        if (showEpgOverlay) { showEpgOverlay = false; return@BackHandler }
+        if (showSpeedOverlay) { showSpeedOverlay = false; return@BackHandler }
+        if (showCcOverlay) { showCcOverlay = false; return@BackHandler }
+        if (showAutoNextCard) { showAutoNextCard = false; autoNextDismissed = true; return@BackHandler }
+
+        if (isFullscreen && showAlAireMiniGuide) {
+            showAlAireMiniGuide = false
+            runCatching { fullscreenFocusRequester.requestFocus() }
             return@BackHandler
         }
 
-        // 2. Cerrar OSD si isFullscreen && showOsd
         if (isFullscreen && showOsd) {
             showOsd = false
             osdButtonsHaveFocus = false
@@ -493,45 +563,27 @@ fun LeanbackTvScreen(
             return@BackHandler
         }
 
-        // 3. Salir de isFullscreen (si era Restart VOD, llamar onReturnToLive)
         if (isFullscreen) {
-            if (isRestartedVod) {
-                onReturnToLive()
-            }
+            if (isRestartedVod) onReturnToLive()
             onSetFullscreen(false)
             return@BackHandler
         }
 
-        // 4. Cerrar detalle de serie (activeSeriesDetail != null)
         if (activeSeriesDetail != null) {
             onCloseSeriesDetail()
             return@BackHandler
         }
 
-        // 5. Si selectedTab == MainTab.SEARCH: si searchQuery.isNotBlank() limpiarlo; si no, volver a MainTab.LIVE
         if (selectedTab == MainTab.SEARCH) {
-            if (searchQuery.isNotBlank()) {
-                onSearchQueryChange("")
-            } else {
-                onSelectTab(MainTab.LIVE)
-            }
+            if (searchQuery.isNotBlank()) onSearchQueryChange("") else onSelectTab(MainTab.LIVE)
             return@BackHandler
         }
 
-        // 6. Si selectedTab != MainTab.LIVE: volver a MainTab.LIVE
         if (selectedTab != MainTab.LIVE) {
             onSelectTab(MainTab.LIVE)
             return@BackHandler
         }
 
-        // 7. Si isQuickPanelFocused: ponerlo en false y devolver foco a la lista de canales
-        if (isQuickPanelFocused) {
-            isQuickPanelFocused = false
-            runCatching { channelFocusRequesters[lastFocusedChannelIndex]?.requestFocus() }
-            return@BackHandler
-        }
-
-        // 8. En raíz: doble pulsación con ventana estricta 400L..2200L ms para invocar requestCleanExit
         val elapsed = now - rootBackPressMs
         if (elapsed in 400L..2200L) {
             onExitApp()
@@ -569,7 +621,7 @@ fun LeanbackTvScreen(
                 }
             }
     ) {
-        // Superficie ExoPlayer única y desacoplada en la raíz: nunca se destruye al navegar el menú o la guía
+        // Superficie ExoPlayer única desacoplada en la raíz (persiste viva al navegar guía, menús y fullscreen)
         val playerSurfaceModifier = when {
             isFullscreen -> Modifier
                 .fillMaxSize()
@@ -579,11 +631,11 @@ fun LeanbackTvScreen(
                 Modifier
                     .offset { IntOffset(b.left.roundToInt(), b.top.roundToInt()) }
                     .size(with(density) { b.width.toDp() }, with(density) { b.height.toDp() })
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .zIndex(2f)
             }
             else -> Modifier
-                .offset { IntOffset(-200, -200) }
+                .offset { IntOffset(-240, -240) }
                 .size(1.dp)
                 .graphicsLayer { alpha = 0f }
                 .zIndex(-1f)
@@ -595,7 +647,7 @@ fun LeanbackTvScreen(
             streamMeta = activeStreamOrigin,
             isLive = if (isFullscreen) isLiveStream else true,
             useNativeController = false,
-            hudBandwidthEnabled = hudBandwidthEnabled,
+            hudBandwidthEnabled = false,
             telemetry = telemetry,
             isAbrSource = activeStreamIsAbr,
             clockText = clockShort,
@@ -620,15 +672,41 @@ fun LeanbackTvScreen(
                         if (event.type != KeyEventType.KeyDown || !latestIsFullscreen) return@onPreviewKeyEvent false
                         if (anyOverlayOpen) return@onPreviewKeyEvent false
 
-                        // Cuando el OSD está visible, PROHIBIDO interceptar teclas a nivel contenedor:
-                        // deben fluir libremente a los botones enfocables de la barra OSD.
+                        if (showAlAireMiniGuide) {
+                            return@onPreviewKeyEvent when (event.nativeKeyEvent.keyCode) {
+                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                    showAlAireMiniGuide = false
+                                    runCatching { fullscreenFocusRequester.requestFocus() }
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+
                         if (showOsd) {
+                            if (event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && latestIsLive && !isRestartedVod) {
+                                showOsd = false
+                                osdButtonsHaveFocus = false
+                                showAlAireMiniGuide = true
+                                return@onPreviewKeyEvent true
+                            }
                             return@onPreviewKeyEvent false
                         }
 
                         val isVodMode = !latestIsLive || isRestartedVod
 
                         when (event.nativeKeyEvent.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                if (!isVodMode && channels.isNotEmpty()) {
+                                    showAlAireMiniGuide = true
+                                    true
+                                } else {
+                                    showOsd = true
+                                    osdTrigger++
+                                    osdFocusRequestTick++
+                                    true
+                                }
+                            }
                             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                                 showOsd = true
                                 osdTrigger++
@@ -640,16 +718,11 @@ fun LeanbackTvScreen(
                                     val target = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
                                     exoPlayer.seekTo(target)
                                     currentPositionMs = target
-                                    showOsd = true
-                                    osdTrigger++
-                                    osdFocusRequestTick++
-                                    true
-                                } else {
-                                    showOsd = true
-                                    osdTrigger++
-                                    osdFocusRequestTick++
-                                    true
                                 }
+                                showOsd = true
+                                osdTrigger++
+                                osdFocusRequestTick++
+                                true
                             }
                             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                                 if (isVodMode) {
@@ -657,37 +730,17 @@ fun LeanbackTvScreen(
                                     val target = (exoPlayer.currentPosition + 10_000L).coerceAtMost(maxDur)
                                     exoPlayer.seekTo(target)
                                     currentPositionMs = target
-                                    showOsd = true
-                                    osdTrigger++
-                                    osdFocusRequestTick++
-                                    true
-                                } else {
-                                    showOsd = true
-                                    osdTrigger++
-                                    osdFocusRequestTick++
-                                    true
                                 }
+                                showOsd = true
+                                osdTrigger++
+                                osdFocusRequestTick++
+                                true
                             }
                             KeyEvent.KEYCODE_DPAD_UP -> {
                                 if (!isVodMode) {
                                     osdButtonsHaveFocus = false
                                     runCatching { fullscreenFocusRequester.requestFocus() }
                                     latestZap(-1)
-                                    showOsd = true
-                                    osdTrigger++
-                                    true
-                                } else {
-                                    showOsd = true
-                                    osdTrigger++
-                                    osdFocusRequestTick++
-                                    true
-                                }
-                            }
-                            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                if (!isVodMode) {
-                                    osdButtonsHaveFocus = false
-                                    runCatching { fullscreenFocusRequester.requestFocus() }
-                                    latestZap(1)
                                     showOsd = true
                                     osdTrigger++
                                     true
@@ -752,7 +805,7 @@ fun LeanbackTvScreen(
                 }
 
                 MagisFullscreenOsd(
-                    visible = showOsd && !anyOverlayOpen,
+                    visible = showOsd && !anyOverlayOpen && !showAlAireMiniGuide,
                     channelNumber = chNumber,
                     channelLogo = activeStreamLogo ?: activeChannel?.logo,
                     title = activeStreamTitle,
@@ -838,9 +891,7 @@ fun LeanbackTvScreen(
                         if (isRestartedVod) {
                             onReturnToLive()
                         } else {
-                            matchingVodForCurrentEpg?.let { match ->
-                                onRestartMatchingVod(match)
-                            }
+                            matchingVodForCurrentEpg?.let { match -> onRestartMatchingVod(match) }
                         }
                     },
                     hasPrevEpisode = !isLiveStream && !isRestartedVod && (exoPlayer.hasPreviousMediaItem() || playerHasPrevMedia),
@@ -890,15 +941,26 @@ fun LeanbackTvScreen(
                         osdTrigger++
                         showSpeedOverlay = true
                     },
-                    onToggleEngine = {
-                        osdTrigger++
-                        val nextMode = if (telemetry.engineMode == PlayerEngineMode.ENGINE_1_HW) PlayerEngineMode.ENGINE_2_COMPAT else PlayerEngineMode.ENGINE_1_HW
-                        playerController.switchEngine(nextMode)
-                        Toast.makeText(context, "Cambiando a ${nextMode.title}...", Toast.LENGTH_SHORT).show()
-                    },
+                    onToggleEngine = {},
                     onOpenCcMenu = {
                         osdTrigger++
                         showCcOverlay = true
+                    }
+                )
+
+                // MINI-GUÍA TRANSLÚCIDA "AL AIRE" EN PANTALLA COMPLETA (D-Pad Abajo)
+                AlAireMiniGuideOverlay(
+                    visible = showAlAireMiniGuide && !anyOverlayOpen,
+                    channels = visibleChannels.ifEmpty { channels },
+                    activeChannel = activeChannel,
+                    epgByChannel = epgByChannel,
+                    nowEpochSec = nowEpochSec,
+                    favoriteChannelIds = favoriteChannelIds,
+                    imageLoader = imageLoader,
+                    firstFocusRequester = alAireFirstFocusRequester,
+                    onSelectChannel = { ch ->
+                        showAlAireMiniGuide = false
+                        onTuneAndFullscreen(ch)
                     }
                 )
 
@@ -916,12 +978,12 @@ fun LeanbackTvScreen(
                             .widthIn(min = 320.dp, max = 420.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xF00B1220))
-                            .border(2.dp, Color(0xFFFFD700), RoundedCornerShape(14.dp))
+                            .border(2.dp, AccentGold, RoundedCornerShape(14.dp))
                             .padding(16.dp)
                     ) {
                         Text(
                             text = "Siguiente capítulo en: ${autoNextCountdownSec}s",
-                            color = Color(0xFFFFD700),
+                            color = AccentGold,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -968,598 +1030,464 @@ fun LeanbackTvScreen(
                 }
             }
         } else {
-            Row(modifier = Modifier.fillMaxSize()) {
-                PlutoSidebarRail(
-                    selectedTab = selectedTab,
-                    isRefreshing = isRefreshing,
-                    favCount = favChannels.size + favMovies.size + favSeries.size,
-                    recentsCount = recentChannels.size,
-                    liveCount = channels.size,
-                    vodMoviesCount = movies.size,
-                    vodSeriesCount = seriesList.size,
-                    clockShort = clockShort,
-                    onSelectTab = onSelectTab
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (selectedTab in setOf(MainTab.LIVE, MainTab.MOVIES, MainTab.SERIES)) {
-                        CombinableCountryCategoryHeader(
-                            selectedOrigin = selectedOrigin,
-                            selectedCategory = selectedCategory,
-                            categoriesWithCount = categoriesWithCount,
-                            spanishDateText = spanishDateText,
-                            clockShort = clockShort,
-                            onSelectOrigin = onSelectOrigin,
-                            onSelectCategory = onSelectCategory
-                        )
+            // CONTENIDO PRINCIPAL CON MARGEN DE 56.dp PARA EL RIEL FLOTANTE
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 56.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
+                    .zIndex(1f)
+            ) {
+                if (isLoading && channels.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = AccentGold)
                     }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    ) {
-                        if (isLoading && channels.isEmpty()) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                            }
-                        } else {
-                            when (selectedTab) {
-                                MainTab.SEARCH -> {
-                                    UnifiedSearchTvScreen(
-                                        searchQuery = searchQuery,
-                                        searchCatalogIndex = searchCatalogIndex,
-                                        channels = channels,
-                                        movies = movies,
-                                        seriesList = seriesList,
-                                        epgByChannel = epgByChannel,
-                                        nowEpochSec = nowEpochSec,
-                                        resolutionCache = resolutionCache,
-                                        favoriteChannelIds = favoriteChannelIds,
-                                        imageLoader = imageLoader,
-                                        onSearchQueryChange = onSearchQueryChange,
-                                        onStartVoiceSearch = onStartVoiceSearch,
-                                        onSelectChannel = { ch -> onTuneAndFullscreen(ch) },
-                                        onSelectMovie = { mov ->
-                                            val y = if (mov.year > 0) " (${mov.year})" else ""
-                                            onPlayVodWithSynopsis(
-                                                mov.id,
-                                                mov.effectiveUrl,
-                                                "${mov.title}$y",
-                                                mov.effectiveGenre,
-                                                mov.effectiveCountry,
-                                                mov.source,
-                                                mov.res,
-                                                mov.poster,
-                                                mov.synopsis,
-                                                FavoriteEntityType.MOVIES,
-                                                mov.id
-                                            )
-                                        },
-                                        onSelectSeries = { ser ->
-                                            onSelectTab(MainTab.SERIES)
-                                            onSelectSeries(ser)
-                                        }
+                } else {
+                    when (selectedTab) {
+                        MainTab.SEARCH -> {
+                            UnifiedSearchTvScreen(
+                                searchQuery = searchQuery,
+                                searchCatalogIndex = searchCatalogIndex,
+                                epgByChannel = epgByChannel,
+                                nowEpochSec = nowEpochSec,
+                                favoriteChannelIds = favoriteChannelIds,
+                                imageLoader = imageLoader,
+                                onSearchQueryChange = onSearchQueryChange,
+                                onStartVoiceSearch = onStartVoiceSearch,
+                                onSelectChannel = { ch -> onTuneAndFullscreen(ch) },
+                                onSelectMovie = { movie ->
+                                    val yearSuffix = if (movie.year > 0) " (${movie.year})" else ""
+                                    onPlayVodWithSynopsis(
+                                        movie.id,
+                                        movie.effectiveUrl,
+                                        "${movie.title}$yearSuffix",
+                                        movie.effectiveGenre,
+                                        movie.effectiveCountry,
+                                        movie.source,
+                                        movie.res,
+                                        movie.poster,
+                                        cleanCommercialText(movie.synopsis),
+                                        FavoriteEntityType.MOVIES,
+                                        movie.id
                                     )
-                                }
-
-                                MainTab.FAVORITES -> {
-                                    MagisFavoritesLeanback(
-                                        favChannels = favChannels,
-                                        favMovies = favMovies,
-                                        favSeries = favSeries,
-                                        epgByChannel = epgByChannel,
-                                        nowEpochSec = nowEpochSec,
-                                        resolutionCache = resolutionCache,
-                                        imageLoader = imageLoader,
-                                        onTuneChannel = { ch -> onTuneAndFullscreen(ch) },
-                                        onPlayMovie = { mov ->
-                                            val y = if (mov.year > 0) " (${mov.year})" else ""
-                                            onPlayVodWithSynopsis(
-                                                mov.id,
-                                                mov.effectiveUrl,
-                                                "${mov.title}$y",
-                                                mov.effectiveGenre,
-                                                mov.effectiveCountry,
-                                                mov.source,
-                                                mov.res,
-                                                mov.poster,
-                                                mov.synopsis,
-                                                FavoriteEntityType.MOVIES,
-                                                mov.id
-                                            )
-                                        },
-                                        onSelectSeries = { ser ->
-                                            onSelectTab(MainTab.SERIES)
-                                            onSelectSeries(ser)
-                                        }
-                                    )
-                                }
-
-                                MainTab.RECENTS -> {
-                                    RecentsTvScreen(
-                                        recentChannels = recentChannels,
-                                        epgByChannel = epgByChannel,
-                                        nowEpochSec = nowEpochSec,
-                                        resolutionCache = resolutionCache,
-                                        favoriteChannelIds = favoriteChannelIds,
-                                        imageLoader = imageLoader,
-                                        onTuneChannel = { ch -> onTuneAndFullscreen(ch) }
-                                    )
-                                }
-
-                                MainTab.LIVE -> {
-                                    PlutoLiveGuideLayout(
-                                        playerController = playerController,
-                                        playbackState = playbackState,
-                                        telemetry = telemetry,
-                                        hudBandwidthEnabled = hudBandwidthEnabled,
-                                        sleepRemainingMin = sleepRemainingMin,
-                                        clockShort = clockShort,
-                                        isResolvingStream = isResolvingStream,
-                                        statusNotice = statusNotice,
-                                        customErrorMessage = customErrorMessage,
-                                        aspectMode = aspectMode,
-                                        visibleChannels = visibleChannels,
-                                        epgByChannel = epgByChannel,
-                                        nowEpochSec = nowEpochSec,
-                                        currentActiveProgram = currentActiveProgram,
-                                        upcomingActivePrograms = upcomingActivePrograms,
-                                        activeChannel = activeChannel,
-                                        activeStreamTitle = activeStreamTitle,
-                                        activeStreamOrigin = activeStreamOrigin,
-                                        activeStreamSource = activeStreamSource,
-                                        activeStreamNativeRes = activeStreamNativeRes,
-                                        activeStreamIsAbr = activeStreamIsAbr,
-                                        favoriteChannelIds = favoriteChannelIds,
-                                        hasPreviousChannel = hasPreviousChannel,
-                                        resolutionCache = resolutionCache,
-                                        channelListState = channelListState,
-                                        channelFocusRequesters = channelFocusRequesters,
-                                        quickActionFocusRequester = quickActionFocusRequester,
-                                        lastFocusedChannelIndex = lastFocusedChannelIndex,
-                                        imageLoader = imageLoader,
-                                        onChannelFocused = { idx, ch ->
-                                            lastFocusedChannelIndex = idx
-                                            isQuickPanelFocused = false
-                                            onPreviewChannelFocus(ch)
-                                        },
-                                        onQuickPanelFocusChanged = { isQuickPanelFocused = it },
-                                        onJumpToQuickActions = {
-                                            runCatching { quickActionFocusRequester.requestFocus() }
-                                        },
-                                        onRestoreChannelFocus = {
-                                            runCatching { channelFocusRequesters[lastFocusedChannelIndex]?.requestFocus() }
-                                        },
-                                        onTuneChannel = onTuneChannel,
-                                        onEnterFullscreen = { onSetFullscreen(true) },
-                                        onToggleFavorite = {
-                                            activeChannel?.let { onToggleChannelFavorite(it.id) }
-                                        },
-                                        onOpenEpg = { showEpgOverlay = true },
-                                        onOpenDisplay = { showDisplayOverlay = true },
-                                        onOpenInfoAudio = { showInfoOverlay = true },
-                                        onSwitchPreviousChannel = onSwitchPreviousChannel,
-                                        onGoToVod = { onSelectTab(MainTab.MOVIES) },
-                                        onPreviewBoundsChanged = { rect -> guidePreviewBounds = rect }
-                                    )
-                                }
-
-                                MainTab.MOVIES -> {
-                                    MagisMoviesLeanback(
-                                        movies = filteredMovies,
-                                        selectedOrigin = selectedOrigin,
-                                        favoriteMovieIds = favoriteMovieIds,
-                                        imageLoader = imageLoader,
-                                        onToggleMovieFavorite = onToggleMovieFavorite,
-                                        onPlayMovie = { movie ->
-                                            val yearSuffix = if (movie.year > 0) " (${movie.year})" else ""
-                                            onPlayVodWithSynopsis(
-                                                movie.id,
-                                                movie.effectiveUrl,
-                                                "${movie.title}$yearSuffix",
-                                                movie.effectiveGenre,
-                                                movie.effectiveCountry,
-                                                movie.source,
-                                                movie.res,
-                                                movie.poster,
-                                                movie.synopsis,
-                                                FavoriteEntityType.MOVIES,
-                                                movie.id
-                                            )
-                                        }
-                                    )
-                                }
-
-                                MainTab.SERIES -> {
-                                    MagisSeriesLeanback(
-                                        seriesList = filteredSeries,
-                                        activeSeriesDetail = activeSeriesDetail,
-                                        isLoadingSeriesDetail = isLoadingSeriesDetail,
-                                        favoriteSeriesIds = favoriteSeriesIds,
-                                        imageLoader = imageLoader,
-                                        onSelectSeries = onSelectSeries,
-                                        onCloseDetail = onCloseSeriesDetail,
-                                        onToggleSeriesFavorite = onToggleSeriesFavorite,
-                                        onPlaySeriesPlaylist = { playlist, idx ->
-                                            onPlaySeriesPlaylist(playlist, idx)
-                                        }
-                                    )
-                                }
-
-                                MainTab.STATUS -> {
-                                    StatusDashboardTvScreen(
-                                        catalogSourceLabel = catalogSourceLabel,
-                                        spanishDateText = spanishDateText,
-                                        liveClockText = clockFull,
-                                        telemetry = telemetry,
-                                        hudBandwidthEnabled = hudBandwidthEnabled,
-                                        sleepTimerMinutes = sleepTimerMinutes,
-                                        epgCoveragePct = epgCoveragePct,
-                                        v1RescuedCount = v1RescuedCount,
-                                        channels = channels,
-                                        moviesCount = movies.size,
-                                        seriesCount = seriesList.size,
-                                        favCount = favChannels.size + favMovies.size + favSeries.size,
-                                        recentsCount = recentChannels.size,
-                                        onToggleHudBandwidth = onToggleHudBandwidth,
-                                        onCycleSleepTimer = onCycleSleepTimer,
-                                        onRefreshCatalog = onRefreshCatalog
-                                    )
-                                }
-
-                                MainTab.REFRESH -> Unit
-                            }
+                                },
+                                onSelectSeries = onSelectSeries
+                            )
                         }
+
+                        MainTab.LIVE, MainTab.FAVORITES, MainTab.RECENTS -> {
+                            TwoZoneLiveEpgLayout(
+                                visibleChannels = visibleChannels,
+                                categoriesWithCount = categoriesWithCount,
+                                selectedOrigin = selectedOrigin,
+                                selectedCategory = selectedCategory,
+                                epgByChannel = epgByChannel,
+                                nowEpochSec = nowEpochSec,
+                                currentActiveProgram = currentActiveProgram,
+                                upcomingActivePrograms = upcomingActivePrograms,
+                                activeChannel = activeChannel,
+                                activeStreamTitle = activeStreamTitle,
+                                activeStreamOrigin = activeStreamOrigin,
+                                favoriteChannelIds = favoriteChannelIds,
+                                channelListState = channelListState,
+                                channelFocusRequesters = channelFocusRequesters,
+                                imageLoader = imageLoader,
+                                spanishDateText = spanishDateText,
+                                clockShort = clockShort,
+                                onSelectCategory = onSelectCategory,
+                                onSelectOrigin = onSelectOrigin,
+                                onChannelFocused = { idx, ch ->
+                                    lastFocusedChannelIndex = idx
+                                    onPreviewChannelFocus(ch)
+                                },
+                                onTuneChannel = onTuneChannel,
+                                onEnterFullscreen = { onSetFullscreen(true) },
+                                onToggleFavorite = {
+                                    activeChannel?.let { onToggleChannelFavorite(it.id) }
+                                },
+                                onOpenEpg = { showEpgOverlay = true },
+                                onOpenDetails = { showInfoOverlay = true },
+                                onPreviewBoundsChanged = { rect -> guidePreviewBounds = rect }
+                            )
+                        }
+
+                        MainTab.MOVIES -> {
+                            TwoZoneVodMoviesScreen(
+                                movies = filteredMovies,
+                                favoriteMovieIds = favoriteMovieIds,
+                                heroStateFlow = movieHeroStateFlow,
+                                imageLoader = imageLoader,
+                                onHeroFocused = { movie ->
+                                    movieHeroMutableFlow.value = movie.toHeroState(movie.id in favoriteMovieIds)
+                                },
+                                onToggleMovieFavorite = onToggleMovieFavorite,
+                                onPlayMovie = { movie ->
+                                    val yearSuffix = if (movie.year > 0) " (${movie.year})" else ""
+                                    onPlayVodWithSynopsis(
+                                        movie.id,
+                                        movie.effectiveUrl,
+                                        "${movie.title}$yearSuffix",
+                                        movie.effectiveGenre,
+                                        movie.effectiveCountry,
+                                        movie.source,
+                                        movie.res,
+                                        movie.poster,
+                                        cleanCommercialText(movie.synopsis),
+                                        FavoriteEntityType.MOVIES,
+                                        movie.id
+                                    )
+                                }
+                            )
+                        }
+
+                        MainTab.SERIES -> {
+                            TwoZoneVodSeriesScreen(
+                                seriesList = filteredSeries,
+                                activeSeriesDetail = activeSeriesDetail,
+                                isLoadingSeriesDetail = isLoadingSeriesDetail,
+                                favoriteSeriesIds = favoriteSeriesIds,
+                                heroStateFlow = seriesHeroStateFlow,
+                                imageLoader = imageLoader,
+                                onHeroFocused = { ser ->
+                                    seriesHeroMutableFlow.value = ser.toHeroState(ser.id in favoriteSeriesIds)
+                                },
+                                onSelectSeries = onSelectSeries,
+                                onCloseDetail = onCloseSeriesDetail,
+                                onToggleSeriesFavorite = onToggleSeriesFavorite,
+                                onPlaySeriesPlaylist = onPlaySeriesPlaylist
+                            )
+                        }
+
+                        MainTab.STATUS -> {
+                            CommercialSettingsTvScreen(
+                                selectedOrigin = selectedOrigin,
+                                aspectMode = aspectMode,
+                                sleepTimerMinutes = sleepTimerMinutes,
+                                isRefreshing = isRefreshing,
+                                channelsCount = channels.size,
+                                moviesCount = movies.size,
+                                seriesCount = seriesList.size,
+                                favoritesCount = favChannels.size + favMovies.size + favSeries.size,
+                                spanishDateText = spanishDateText,
+                                clockFull = clockFull,
+                                onSelectOrigin = onSelectOrigin,
+                                onCycleAspectMode = onCycleAspectMode,
+                                onCycleSleepTimer = onCycleSleepTimer,
+                                onRefreshCatalog = onRefreshCatalog
+                            )
+                        }
+
+                        MainTab.REFRESH -> Unit
                     }
                 }
             }
+
+            // RIEL LATERAL ULTRAFINO FLOTANTE (56.dp solo iconos -> se expande al mover D-Pad al borde izquierdo)
+            FloatingIconSidebarRail(
+                selectedTab = selectedTab,
+                isRefreshing = isRefreshing,
+                onSelectTab = onSelectTab,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .zIndex(4f)
+            )
         }
 
-        // Overlay [🖥️ Display]
-        Box(modifier = Modifier.fillMaxSize().zIndex(3f)) {
+        // Overlays modales en capa superior
+        Box(modifier = Modifier.fillMaxSize().zIndex(5f)) {
             DisplayOverlayPanel(
-            visible = showDisplayOverlay,
-            title = activeStreamTitle,
-            sourceLabel = activeStreamSource,
-            countryLabel = activeStreamOrigin,
-            nativeRes = activeStreamNativeRes,
-            currentEpgProgram = currentActiveProgram,
-            telemetry = telemetry,
-            hudBandwidthEnabled = hudBandwidthEnabled,
-            sleepTimerMinutes = sleepTimerMinutes,
-            spanishDateText = spanishDateText,
-            liveClockText = clockFull,
-            onToggleHudBandwidth = onToggleHudBandwidth,
-            onCycleSleepTimer = onCycleSleepTimer,
-            onSelectQuality = { h -> playerController.selectVideoQuality(h) },
-            onClose = { showDisplayOverlay = false }
-        )
+                visible = showDisplayOverlay,
+                title = activeStreamTitle,
+                sourceLabel = activeStreamSource,
+                countryLabel = activeStreamOrigin,
+                nativeRes = activeStreamNativeRes,
+                currentEpgProgram = currentActiveProgram,
+                telemetry = telemetry,
+                hudBandwidthEnabled = false,
+                sleepTimerMinutes = sleepTimerMinutes,
+                spanishDateText = spanishDateText,
+                liveClockText = clockFull,
+                onToggleHudBandwidth = {},
+                onCycleSleepTimer = onCycleSleepTimer,
+                onSelectQuality = { h -> playerController.selectVideoQuality(h) },
+                onClose = { showDisplayOverlay = false }
+            )
 
-        // Overlay [📅 Parrilla EPG]
-        EpgScheduleOverlay(
-            visible = showEpgOverlay,
-            channelName = activeStreamTitle.ifBlank { "Guía EPG" },
-            programs = activeChannelPrograms,
-            onClose = { showEpgOverlay = false }
-        )
+            EpgScheduleOverlay(
+                visible = showEpgOverlay,
+                channelName = activeStreamTitle.ifBlank { "Programación" },
+                programs = activeChannelPrograms,
+                onClose = { showEpgOverlay = false }
+            )
 
-        // Overlay [ℹ️ Info / Fuentes / Audio]
-        TrackAndInfoOverlay(
-            visible = showInfoOverlay,
-            title = activeStreamTitle,
-            category = activeStreamCategory,
-            source = activeStreamSource,
-            country = activeStreamOrigin,
-            beltLabel = activeChannel?.effectiveBelt.orEmpty(),
-            extendedSynopsis = currentActiveProgram?.desc?.takeIf { it.isNotBlank() } ?: activeVodSynopsis,
-            epgMetaLine = currentActiveProgram?.let { "${EpgRepository.formatRange(it)} • ${it.title}" }.orEmpty(),
-            sources = streamSources,
-            activeSourceIndex = activeSourceIndex,
-            telemetry = telemetry,
-            onSelectSource = { idx -> onSelectSource(idx) },
-            onSelectQuality = { h -> playerController.selectVideoQuality(h) },
-            onSelectAudio = { opt -> playerController.selectAudioTrack(opt) },
-            onAuditAudio = { playerController.auditAndSelectAudioTrack(context) },
-            onSelectSubtitle = { opt -> playerController.selectSubtitleTrack(opt) },
-            onClose = { showInfoOverlay = false }
-        )
+            TrackAndInfoOverlay(
+                visible = showInfoOverlay,
+                title = activeStreamTitle,
+                category = activeStreamCategory,
+                source = activeStreamSource,
+                country = activeStreamOrigin,
+                beltLabel = activeChannel?.effectiveBelt.orEmpty(),
+                extendedSynopsis = cleanCommercialText(
+                    currentActiveProgram?.desc?.takeIf { it.isNotBlank() } ?: activeVodSynopsis
+                ),
+                epgMetaLine = currentActiveProgram?.let { "${EpgRepository.formatRange(it)} • ${it.title}" }.orEmpty(),
+                sources = streamSources,
+                activeSourceIndex = activeSourceIndex,
+                telemetry = telemetry,
+                onSelectSource = onSelectSource,
+                onSelectQuality = { h -> playerController.selectVideoQuality(h) },
+                onSelectAudio = { opt -> playerController.selectAudioTrack(opt) },
+                onAuditAudio = { playerController.auditAndSelectAudioTrack(context) },
+                onSelectSubtitle = { opt -> playerController.selectSubtitleTrack(opt) },
+                onClose = { showInfoOverlay = false }
+            )
 
-        // Overlay [⏱ Velocidad VOD]
-        SpeedSelectorOverlay(
-            visible = showSpeedOverlay,
-            currentSpeed = telemetry.playbackSpeed,
-            onSelectSpeed = { spd ->
-                playerController.setPlaybackSpeed(spd)
-            },
-            onClose = { showSpeedOverlay = false }
-        )
+            SpeedSelectorOverlay(
+                visible = showSpeedOverlay,
+                currentSpeed = telemetry.playbackSpeed,
+                onSelectSpeed = { spd -> playerController.setPlaybackSpeed(spd) },
+                onClose = { showSpeedOverlay = false }
+            )
 
-        // Overlay [💬 Subtítulos CC]
-        CcSelectionOverlay(
-            visible = showCcOverlay,
-            subtitleTracks = telemetry.subtitleTracks,
-            isTranslateCcActive = telemetry.isTranslateCcActive,
-            onSelectSubtitle = { opt ->
-                playerController.selectSubtitleTrack(opt)
-            },
-            onToggleTranslateCc = { enabled ->
-                playerController.setTranslateCcEnabled(enabled)
-            },
-            onClose = { showCcOverlay = false }
-        )
+            CcSelectionOverlay(
+                visible = showCcOverlay,
+                subtitleTracks = telemetry.subtitleTracks,
+                isTranslateCcActive = telemetry.isTranslateCcActive,
+                onSelectSubtitle = { opt -> playerController.selectSubtitleTrack(opt) },
+                onToggleTranslateCc = { enabled -> playerController.setTranslateCcEnabled(enabled) },
+                onClose = { showCcOverlay = false }
+            )
         }
     }
 }
 
+private fun MovieItem.toHeroState(isFav: Boolean): VodHeroState {
+    val dur = effectiveDuration
+    return VodHeroState(
+        id = id,
+        title = cleanCommercialText(title),
+        yearLabel = if (year > 0) "$year" else "Cine",
+        durationLabel = if (dur > 0) "${dur} min" else "",
+        genre = effectiveGenre,
+        origin = effectiveCountry,
+        posterUrl = poster,
+        synopsis = cleanCommercialText(synopsis).ifBlank {
+            "Disfruta de esta producción disponible bajo demanda."
+        },
+        isFavorite = isFav,
+        isSeries = false,
+        movie = this
+    )
+}
+
+private fun SeriesIndexItem.toHeroState(isFav: Boolean): VodHeroState {
+    val epsCount = effectiveSeasons.sumOf { it.episodes.size }
+    return VodHeroState(
+        id = id,
+        title = cleanCommercialText(title),
+        yearLabel = if (year > 0) "$year" else "Serie",
+        durationLabel = if (epsCount > 0) "$epsCount episodios" else "",
+        genre = effectiveGenre,
+        origin = effectiveCountry,
+        posterUrl = poster,
+        synopsis = cleanCommercialText(synopsis).ifBlank {
+            "Selecciona esta serie para explorar sus temporadas y capítulos."
+        },
+        isFavorite = isFav,
+        isSeries = true,
+        series = this
+    )
+}
+
 @Composable
-private fun PlutoSidebarRail(
+private fun FloatingIconSidebarRail(
     selectedTab: MainTab,
     isRefreshing: Boolean,
-    favCount: Int,
-    recentsCount: Int,
-    liveCount: Int,
-    vodMoviesCount: Int,
-    vodSeriesCount: Int,
-    clockShort: String,
-    onSelectTab: (MainTab) -> Unit
+    onSelectTab: (MainTab) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    var railHasFocus by remember { mutableStateOf(false) }
+    val railWidth by animateDpAsState(if (railHasFocus) 212.dp else 56.dp, label = "railWidth")
+
     Column(
-        modifier = Modifier
-            .width(198.dp)
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .width(railWidth)
             .fillMaxHeight()
             .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0E1629), RailBg)
-                )
+                if (railHasFocus) {
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xF5070B14), Color(0xDC0B111F), Color.Transparent)
+                    )
+                } else {
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0x88070B14), Color.Transparent)
+                    )
+                }
             )
-            .padding(horizontal = 10.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .onFocusChanged { railHasFocus = it.hasFocus }
+            .padding(vertical = 20.dp, horizontal = 8.dp)
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.focusRestorer()
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRestorer()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "XPLUTO TV",
-                    color = Color(0xFFFFD700),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    text = "v2.6.1",
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            MainTab.entries.forEach { tab ->
-                val active = selectedTab == tab
-                var focused by remember { mutableStateOf(false) }
-                val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "railScale")
-
-                val badge = when (tab) {
-                    MainTab.FAVORITES -> if (favCount > 0) " ($favCount)" else ""
-                    MainTab.RECENTS -> if (recentsCount > 0) " ($recentsCount)" else ""
-                    MainTab.LIVE -> if (liveCount > 0) " ($liveCount)" else ""
-                    MainTab.MOVIES -> if (vodMoviesCount > 0) " ($vodMoviesCount)" else ""
-                    MainTab.SERIES -> if (vodSeriesCount > 0) " ($vodSeriesCount)" else ""
-                    MainTab.REFRESH -> if (isRefreshing) "…" else ""
-                    else -> ""
+            TV_RAIL_ENTRIES.forEach { entry ->
+                val active = when (entry.tab) {
+                    MainTab.LIVE -> selectedTab in setOf(MainTab.LIVE, MainTab.FAVORITES, MainTab.RECENTS)
+                    else -> selectedTab == entry.tab
                 }
+                var focused by remember { mutableStateOf(false) }
+                val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "railItemScale")
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (railHasFocus) Arrangement.Start else Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(42.dp)
                         .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             when {
-                                active -> Color(0xFFFFD700)
                                 focused -> CardActiveBg
-                                else -> CardBg
+                                active -> Color(0x44FFD700)
+                                else -> Color(0x55101727)
                             }
                         )
                         .border(
-                            width = if (focused) 2.5.dp else 0.dp,
-                            color = if (focused) FocusBorderCyan else Color.Transparent,
-                            shape = RoundedCornerShape(9.dp)
+                            width = if (focused) 2.5.dp else if (active) 1.dp else 0.dp,
+                            color = when {
+                                focused -> FocusBorderCyan
+                                active -> AccentGold
+                                else -> Color.Transparent
+                            },
+                            shape = RoundedCornerShape(10.dp)
                         )
                         .onFocusChanged { focused = it.isFocused }
                         .focusable()
-                        .clickable { onSelectTab(tab) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .clickable { onSelectTab(entry.tab) }
+                        .padding(horizontal = if (railHasFocus) 10.dp else 0.dp)
                 ) {
-                    Text(text = tab.icon, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "${tab.title}$badge",
-                        color = if (active) Color.Black else Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    RailVectorIcon(
+                        kind = entry.kind,
+                        tint = when {
+                            focused -> FocusBorderCyan
+                            active -> AccentGold
+                            else -> Color(0xFFCFD8DC)
+                        },
+                        modifier = Modifier.size(20.dp)
                     )
+                    if (railHasFocus) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (entry.kind == TvRailKind.SETTINGS && isRefreshing) "${entry.label}…" else entry.label,
+                            color = if (focused) Color.White else if (active) AccentGold else Color(0xFFE0E6ED),
+                            fontSize = 13.sp,
+                            fontWeight = if (active || focused) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-        }
-
-        Column(modifier = Modifier.padding(horizontal = 6.dp)) {
-            if (clockShort.isNotBlank()) {
-                Text(
-                    text = "🕒 $clockShort",
-                    color = Color(0xFFFFD700),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            Text(
-                text = "EPG • ABR • Watchdog",
-                color = Color(0xFF78909C),
-                fontSize = 10.sp
-            )
         }
     }
 }
 
 @Composable
-private fun CombinableCountryCategoryHeader(
+private fun RailVectorIcon(kind: TvRailKind, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = w * 0.10f, cap = StrokeCap.Round)
+        when (kind) {
+            TvRailKind.SEARCH -> {
+                val r = w * 0.28f
+                val cx = w * 0.42f
+                val cy = h * 0.42f
+                drawCircle(color = tint, radius = r, center = Offset(cx, cy), style = stroke)
+                drawLine(
+                    color = tint,
+                    start = Offset(cx + r * 0.72f, cy + r * 0.72f),
+                    end = Offset(w * 0.86f, h * 0.86f),
+                    strokeWidth = w * 0.11f,
+                    cap = StrokeCap.Round
+                )
+            }
+            TvRailKind.LIVE -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.10f, h * 0.22f),
+                    size = Size(w * 0.80f, h * 0.56f),
+                    cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                    style = stroke
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(w * 0.34f, h * 0.88f),
+                    end = Offset(w * 0.66f, h * 0.88f),
+                    strokeWidth = w * 0.10f,
+                    cap = StrokeCap.Round
+                )
+                drawCircle(color = Color(0xFFE53935), radius = w * 0.08f, center = Offset(w * 0.76f, h * 0.36f))
+            }
+            TvRailKind.MOVIES -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.12f, h * 0.14f),
+                    size = Size(w * 0.76f, h * 0.72f),
+                    cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                    style = stroke
+                )
+                drawLine(color = tint, start = Offset(w * 0.12f, h * 0.36f), end = Offset(w * 0.88f, h * 0.36f), strokeWidth = w * 0.09f)
+                drawLine(color = tint, start = Offset(w * 0.34f, h * 0.14f), end = Offset(w * 0.24f, h * 0.36f), strokeWidth = w * 0.08f)
+                drawLine(color = tint, start = Offset(w * 0.62f, h * 0.14f), end = Offset(w * 0.52f, h * 0.36f), strokeWidth = w * 0.08f)
+            }
+            TvRailKind.SERIES -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.22f, h * 0.14f),
+                    size = Size(w * 0.66f, h * 0.54f),
+                    cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                    style = stroke
+                )
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.12f, h * 0.30f),
+                    size = Size(w * 0.66f, h * 0.56f),
+                    cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                    style = stroke
+                )
+            }
+            TvRailKind.SETTINGS -> {
+                val cx = w * 0.5f
+                val cy = h * 0.5f
+                drawCircle(color = tint, radius = w * 0.18f, center = Offset(cx, cy), style = stroke)
+                drawCircle(color = tint, radius = w * 0.34f, center = Offset(cx, cy), style = stroke)
+                for (i in 0 until 6) {
+                    val ang = (i * 60.0) * Math.PI / 180.0
+                    val sx = cx + (w * 0.34f * cos(ang)).toFloat()
+                    val sy = cy + (h * 0.34f * sin(ang)).toFloat()
+                    val ex = cx + (w * 0.45f * cos(ang)).toFloat()
+                    val ey = cy + (h * 0.45f * sin(ang)).toFloat()
+                    drawLine(color = tint, start = Offset(sx, sy), end = Offset(ex, ey), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * ZONA SUPERIOR (45%) + ZONA INFERIOR EPG DE 3 PANELES (55%) PARA TV EN VIVO
+ */
+@Composable
+private fun TwoZoneLiveEpgLayout(
+    visibleChannels: List<ChannelItem>,
+    categoriesWithCount: List<Pair<String, Int>>,
     selectedOrigin: String,
     selectedCategory: String,
-    categoriesWithCount: List<Pair<String, Int>>,
-    spanishDateText: String,
-    clockShort: String,
-    onSelectOrigin: (String) -> Unit,
-    onSelectCategory: (String) -> Unit
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(PanelBg)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "PAÍS:",
-                color = MaterialTheme.colorScheme.secondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRestorer()
-            ) {
-                items(CatalogConstants.COUNTRY_FILTERS, key = { "c-$it" }) { country ->
-                    FilterChipItem(
-                        label = country,
-                        selected = selectedOrigin == country,
-                        accent = MaterialTheme.colorScheme.secondary,
-                        onClick = { onSelectOrigin(country) }
-                    )
-                }
-            }
-            if (clockShort.isNotBlank()) {
-                Text(
-                    text = "$spanishDateText • $clockShort",
-                    color = Color(0xFF90A4AE),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "CATEGORÍA:",
-                color = Color(0xFFFFD700),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRestorer()
-            ) {
-                items(categoriesWithCount, key = { "cat-${it.first}" }) { (cat, count) ->
-                    FilterChipItem(
-                        label = "$cat ($count)",
-                        selected = selectedCategory == cat,
-                        accent = Color(0xFFFFD700),
-                        onClick = { onSelectCategory(cat) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterChipItem(
-    label: String,
-    selected: Boolean,
-    accent: Color,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "chipScale")
-    Box(
-        modifier = Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                when {
-                    selected -> accent
-                    focused -> CardActiveBg
-                    else -> CardBg
-                }
-            )
-            .border(
-                width = if (focused) 2.5.dp else 0.dp,
-                color = if (focused) FocusBorderCyan else Color.Transparent,
-                shape = RoundedCornerShape(6.dp)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            color = if (selected) Color.Black else Color.White,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun PlutoLiveGuideLayout(
-    playerController: ManagedPlayerController,
-    playbackState: PlaybackUiState,
-    telemetry: PlayerTelemetry,
-    hudBandwidthEnabled: Boolean,
-    sleepRemainingMin: Int,
-    clockShort: String,
-    isResolvingStream: Boolean,
-    statusNotice: String?,
-    customErrorMessage: String?,
-    aspectMode: VideoAspectMode = VideoAspectMode.ORIGINAL_4_3,
-    visibleChannels: List<ChannelItem>,
     epgByChannel: Map<String, List<EpgProgram>>,
     nowEpochSec: Long,
     currentActiveProgram: EpgProgram?,
@@ -1567,304 +1495,134 @@ private fun PlutoLiveGuideLayout(
     activeChannel: ChannelItem?,
     activeStreamTitle: String,
     activeStreamOrigin: String,
-    activeStreamSource: String,
-    activeStreamNativeRes: String,
-    activeStreamIsAbr: Boolean,
     favoriteChannelIds: Set<String>,
-    hasPreviousChannel: Boolean,
-    resolutionCache: Map<String, String>,
     channelListState: LazyListState,
     channelFocusRequesters: MutableMap<Int, FocusRequester>,
-    quickActionFocusRequester: FocusRequester,
-    lastFocusedChannelIndex: Int,
     imageLoader: ImageLoader,
+    spanishDateText: String,
+    clockShort: String,
+    onSelectCategory: (String) -> Unit,
+    onSelectOrigin: (String) -> Unit,
     onChannelFocused: (Int, ChannelItem) -> Unit,
-    onQuickPanelFocusChanged: (Boolean) -> Unit,
-    onJumpToQuickActions: () -> Unit,
-    onRestoreChannelFocus: () -> Unit,
     onTuneChannel: (ChannelItem, Boolean) -> Unit,
     onEnterFullscreen: () -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenEpg: () -> Unit,
-    onOpenDisplay: () -> Unit,
-    onOpenInfoAudio: () -> Unit,
-    onSwitchPreviousChannel: () -> Unit,
-    onGoToVod: () -> Unit,
-    onPreviewBoundsChanged: (Rect) -> Unit = {}
+    onOpenDetails: () -> Unit,
+    onPreviewBoundsChanged: (Rect) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Columna izquierda: Lista de canales con badge de resolución, EPG "Ahora:" + mini barra de progreso
-        Column(
-            modifier = Modifier
-                .width(428.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(PanelBg)
-                .padding(8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "GUÍA EN VIVO (► ACCIONES RÁPIDAS)",
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    text = "${visibleChannels.size} señales",
-                    color = Color(0xFF90A4AE),
-                    fontSize = 11.sp
-                )
-            }
+    val epgTimelineState = rememberLazyListState()
 
-            if (visibleChannels.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Sin canales para esta combinación País/Categoría",
-                        color = Color(0xFF90A4AE),
-                        fontSize = 13.sp
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = channelListState,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.focusRestorer()
-                ) {
-                    itemsIndexed(visibleChannels, key = { _, ch -> ch.id }) { idx, channel ->
-                        val isPlaying = activeChannel?.id == channel.id
-                        val isFav = channel.id in favoriteChannelIds
-                        val displayRes = resolutionCache[channel.id] ?: channel.res
-                        val chProgs = EpgRepository.resolveChannelEpg(channel, epgByChannel)
-                        val (nowProg, _) = EpgRepository.currentAndUpcoming(chProgs, nowEpochSec)
-                        val req = remember(idx) { channelFocusRequesters.getOrPut(idx) { FocusRequester() } }
-                        var focused by remember { mutableStateOf(false) }
-                        val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "chScale")
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(
-                                    when {
-                                        isPlaying -> CardActiveBg
-                                        focused -> Color(0xFF1C2944)
-                                        else -> CardBg
-                                    }
-                                )
-                                .border(
-                                    width = if (focused) 2.5.dp else if (isPlaying) 1.dp else 0.dp,
-                                    color = when {
-                                        focused -> FocusBorderCyan
-                                        isPlaying -> MaterialTheme.colorScheme.secondary
-                                        else -> Color.Transparent
-                                    },
-                                    shape = RoundedCornerShape(9.dp)
-                                )
-                                .focusRequester(req)
-                                .onFocusChanged {
-                                    focused = it.isFocused
-                                    if (it.isFocused) {
-                                        onChannelFocused(idx, channel)
-                                    }
-                                }
-                                .onPreviewKeyEvent { ev ->
-                                    if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                                        onJumpToQuickActions()
-                                        true
-                                    } else false
-                                }
-                                .focusable()
-                                .clickable { onTuneChannel(channel, isPlaying) }
-                                .padding(horizontal = 9.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = (idx + 1).toString().padStart(3, '0'),
-                                color = if (isPlaying) Color(0xFFFFD700) else Color(0xFF78909C),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.width(28.dp)
-                            )
-
-                            ChannelLogoBox(
-                                logoUrl = channel.logo,
-                                channelName = channel.name,
-                                imageLoader = imageLoader,
-                                sizeDp = 32
-                            )
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${channel.name} ($displayRes)",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (nowProg != null) {
-                                    Text(
-                                        text = "Ahora: ${nowProg.title}",
-                                        color = Color(0xFFFFD700),
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(2.5.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Color(0xFF28354E))
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(EpgRepository.progressFraction(nowProg, nowEpochSec))
-                                                .fillMaxHeight()
-                                                .background(Color(0xFFFFD700))
-                                        )
-                                    }
-                                } else {
-                                    val beltSuffix = if (channel.effectiveBelt != channel.effectiveSource) " • ${channel.effectiveBelt}" else ""
-                                    Text(
-                                        text = "${channel.cat} • ${channel.effectiveSource}$beltSuffix",
-                                        color = Color(0xFF90A4AE),
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            if (channel.backup_urls.isNotEmpty()) {
-                                BackupCountBadge(count = channel.backup_urls.size)
-                                Spacer(modifier = Modifier.width(4.dp))
-                            }
-                            if (isFav) {
-                                Text(
-                                    text = "★",
-                                    color = Color(0xFFFFD700),
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                )
-                            }
-                            if (isPlaying) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFE53935))
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                            }
-                            OriginBadge(origin = channel.effectiveCountry)
-                        }
-                    }
-                }
-            }
+    // Sincronizar desplazamiento vertical del panel de bloques EPG con la columna de canales
+    LaunchedEffect(channelListState.firstVisibleItemIndex, channelListState.firstVisibleItemScrollOffset) {
+        runCatching {
+            epgTimelineState.scrollToItem(
+                channelListState.firstVisibleItemIndex,
+                channelListState.firstVisibleItemScrollOffset
+            )
         }
+    }
 
-        // Columna derecha: Previsualización 16:9 + EPG Actual + Panel de Acciones Rápidas (►)
-        Column(
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // ZONA SUPERIOR (Top 45%): Video ExoPlayer 16:9 + Información de señal en vivo
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxWidth()
+                .weight(0.45f)
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxHeight()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF253047), RoundedCornerShape(12.dp))
-                    .onGloballyPositioned { coords ->
-                        onPreviewBoundsChanged(coords.boundsInRoot())
-                    }
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(1.dp, Color(0xFF24314A), RoundedCornerShape(14.dp))
+                    .onGloballyPositioned { coords -> onPreviewBoundsChanged(coords.boundsInRoot()) }
             )
 
-            val isFav = activeChannel != null && activeChannel.id in favoriteChannelIds
             Column(
+                verticalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(PanelBg)
-                    .onFocusChanged { onQuickPanelFocusChanged(it.hasFocus) }
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                            onRestoreChannelFocus()
-                            true
-                        } else false
-                    }
-                    .padding(11.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color(0xFF131C30), PanelBg)
+                        )
+                    )
+                    .padding(16.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFE53935))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text("EN VIVO", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFFE53935))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text("EN VIVO", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            if (activeStreamOrigin.isNotBlank()) {
+                                OriginBadge(origin = activeStreamOrigin)
+                            }
+                            activeChannel?.cat?.takeIf { it.isNotBlank() }?.let {
+                                OriginBadge(origin = it)
+                            }
+                        }
+                        Text(
+                            text = "$spanishDateText • $clockShort",
+                            color = Color(0xFF90A4AE),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        activeChannel?.let {
+                            ChannelLogoBox(it.logo, it.name, imageLoader, 42)
                         }
                         Text(
                             text = activeStreamTitle.ifBlank { "Selecciona un canal" },
                             color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            overflow = TextOverflow.Ellipsis
                         )
-                        OriginBadge(origin = "${telemetry.liveResolution.ifBlank { activeStreamNativeRes }} • ${activeStreamSource.ifBlank { "FAST" }}")
                     }
 
                     if (currentActiveProgram != null) {
                         val pct = EpgRepository.progressFraction(currentActiveProgram, nowEpochSec)
                         Text(
-                            text = "${EpgRepository.formatRange(currentActiveProgram)} • ${currentActiveProgram.title}",
-                            color = Color(0xFFFFD700),
-                            fontSize = 12.sp,
+                            text = "${EpgRepository.formatRange(currentActiveProgram)}  •  ${currentActiveProgram.title}",
+                            color = AccentGold,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (upcomingActivePrograms.isNotEmpty()) {
-                            val nextStr = upcomingActivePrograms.take(2).joinToString("  •  ") {
-                                "${EpgRepository.formatLocalTime(it.start)} ${it.title}"
-                            }
+                        if (currentActiveProgram.desc.isNotBlank()) {
                             Text(
-                                text = "Luego: $nextStr",
-                                color = Color(0xFF90A4AE),
-                                fontSize = 10.sp,
-                                maxLines = 1,
+                                text = cleanCommercialText(currentActiveProgram.desc),
+                                color = Color(0xFFB0BEC5),
+                                fontSize = 12.sp,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp)
+                                .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(Color(0xFF28354E))
                         ) {
@@ -1872,75 +1630,881 @@ private fun PlutoLiveGuideLayout(
                                 modifier = Modifier
                                     .fillMaxWidth(pct)
                                     .fillMaxHeight()
-                                    .background(Color(0xFFFFD700))
+                                    .background(AccentGold)
                             )
                         }
                     } else {
                         Text(
-                            text = "Nativa: $activeStreamNativeRes  •  ↓ ${telemetry.rxSpeedText}  •  ◄ Volver a canal #${lastFocusedChannelIndex + 1}",
-                            color = Color(0xFF90A4AE),
-                            fontSize = 11.sp,
-                            maxLines = 1,
+                            text = upcomingActivePrograms.firstOrNull()?.let {
+                                "A continuación (${EpgRepository.formatLocalTime(it.start)}): ${it.title}"
+                            } ?: "Programación abierta en emisión continua • Presiona OK para ver en pantalla completa",
+                            color = Color(0xFFB0BEC5),
+                            fontSize = 12.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Fila 1 de acciones rápidas: Pantalla Completa, Favorito, Parrilla EPG
+                val isFav = activeChannel != null && activeChannel.id in favoriteChannelIds
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    QuickActionButton(
+                    TvHeroButton(
                         label = "▶ Pantalla Completa",
                         primary = true,
-                        focusRequester = quickActionFocusRequester,
-                        modifier = Modifier.weight(1.3f),
                         onClick = onEnterFullscreen
                     )
-                    QuickActionButton(
-                        label = if (isFav) "★ Quitar" else "☆ Favorito",
+                    TvHeroButton(
+                        label = if (isFav) "★ Favorito" else "☆ Favorito",
                         primary = false,
-                        modifier = Modifier.weight(0.95f),
                         onClick = onToggleFavorite
                     )
-                    QuickActionButton(
-                        label = "📅 Parrilla EPG",
+                    TvHeroButton(
+                        label = "📅 Programación",
                         primary = false,
-                        modifier = Modifier.weight(1.05f),
                         onClick = onOpenEpg
+                    )
+                    TvHeroButton(
+                        label = "ℹ️ Detalles",
+                        primary = false,
+                        onClick = onOpenDetails
+                    )
+                }
+            }
+        }
+
+        // ZONA INFERIOR (Bottom 55%): EPG de 3 paneles horizontales
+        // Panel 1: Categorías | Panel 2: Canales (número + logo) | Panel 3: Bloques horizontales EPG
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.55f)
+        ) {
+            // PANEL 1: COLUMNA DE CATEGORÍAS
+            Column(
+                modifier = Modifier
+                    .width(196.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(PanelBg)
+                    .padding(8.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "CATEGORÍAS",
+                        color = AccentGold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
+                    )
+                    // Selector compacto de país cíclico
+                    var countryBtnFocused by remember { mutableStateOf(false) }
+                    val cScale by animateFloatAsState(if (countryBtnFocused) 1.10f else 1f, label = "countryChip")
+                    Box(
+                        modifier = Modifier
+                            .graphicsLayer { scaleX = cScale; scaleY = cScale }
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (countryBtnFocused) CardActiveBg else CardBg)
+                            .border(
+                                width = if (countryBtnFocused) 2.5.dp else 1.dp,
+                                color = if (countryBtnFocused) FocusBorderCyan else Color(0xFF283552),
+                                shape = RoundedCornerShape(5.dp)
+                            )
+                            .onFocusChanged { countryBtnFocused = it.isFocused }
+                            .focusable()
+                            .clickable {
+                                val list = CatalogConstants.COUNTRY_FILTERS
+                                val next = list[(list.indexOf(selectedOrigin) + 1).coerceAtLeast(0) % list.size]
+                                onSelectOrigin(next)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (selectedOrigin == "TODOS") "🌍 TODOS" else selectedOrigin,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusRestorer()
+                ) {
+                    items(categoriesWithCount, key = { "epg-cat-${it.first}" }) { (cat, count) ->
+                        val selected = selectedCategory == cat
+                        var focused by remember { mutableStateOf(false) }
+                        val scale by animateFloatAsState(if (focused) 1.04f else 1f, label = "catRowScale")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    when {
+                                        selected -> AccentGold
+                                        focused -> CardActiveBg
+                                        else -> CardBg
+                                    }
+                                )
+                                .border(
+                                    width = if (focused) 2.5.dp else 0.dp,
+                                    color = if (focused) FocusBorderCyan else Color.Transparent,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .onFocusChanged {
+                                    focused = it.isFocused
+                                    if (it.isFocused && !selected) {
+                                        onSelectCategory(cat)
+                                    }
+                                }
+                                .focusable()
+                                .clickable { onSelectCategory(cat) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = cat,
+                                color = if (selected) Color.Black else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "$count",
+                                color = if (selected) Color(0xFF1F2937) else Color(0xFF90A4AE),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // PANEL 2: COLUMNA DE CANALES (Número + Logo)
+            Column(
+                modifier = Modifier
+                    .width(276.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(PanelBg)
+                    .padding(8.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "CANALES",
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        text = "${visibleChannels.size} señales",
+                        color = Color(0xFF90A4AE),
+                        fontSize = 10.sp
                     )
                 }
 
-                // Fila 2 de acciones rápidas: Display, Info/Audio, Anterior, Ver VOD
+                if (visibleChannels.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Sin canales", color = Color(0xFF78909C), fontSize = 12.sp)
+                    }
+                } else {
+                    LazyColumn(
+                        state = channelListState,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRestorer()
+                    ) {
+                        itemsIndexed(visibleChannels, key = { _, ch -> "ch-${ch.id}" }) { idx, channel ->
+                            val isPlaying = activeChannel?.id == channel.id
+                            val isFav = channel.id in favoriteChannelIds
+                            val req = remember(idx) { channelFocusRequesters.getOrPut(idx) { FocusRequester() } }
+                            var focused by remember { mutableStateOf(false) }
+                            val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "epgChScale")
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(
+                                        when {
+                                            isPlaying -> CardActiveBg
+                                            focused -> Color(0xFF1C2944)
+                                            else -> CardBg
+                                        }
+                                    )
+                                    .border(
+                                        width = if (focused) 2.5.dp else if (isPlaying) 1.dp else 0.dp,
+                                        color = when {
+                                            focused -> FocusBorderCyan
+                                            isPlaying -> AccentGold
+                                            else -> Color.Transparent
+                                        },
+                                        shape = RoundedCornerShape(9.dp)
+                                    )
+                                    .focusRequester(req)
+                                    .onFocusChanged {
+                                        focused = it.isFocused
+                                        if (it.isFocused) onChannelFocused(idx, channel)
+                                    }
+                                    .focusable()
+                                    .clickable { onTuneChannel(channel, isPlaying) }
+                                    .padding(horizontal = 8.dp)
+                            ) {
+                                Text(
+                                    text = (idx + 1).toString().padStart(3, '0'),
+                                    color = if (isPlaying || focused) AccentGold else Color(0xFF78909C),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.width(28.dp)
+                                )
+                                ChannelLogoBox(
+                                    logoUrl = channel.logo,
+                                    channelName = channel.name,
+                                    imageLoader = imageLoader,
+                                    sizeDp = 34
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = channel.name,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isPlaying || focused) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isFav) {
+                                    Text("★", color = AccentGold, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+                                }
+                                if (isPlaying) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFE53935))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // PANEL 3: BLOQUES HORIZONTALES DE PROGRAMACIÓN (EPG TIMELINE)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(PanelBg)
+                    .padding(8.dp)
+            ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 ) {
-                    QuickActionButton(
-                        label = "🖥️ Display",
-                        primary = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenDisplay
+                    Text(
+                        text = "PROGRAMACIÓN EN CURSO Y PRÓXIMOS BLOQUES",
+                        color = AccentGold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
                     )
-                    QuickActionButton(
-                        label = "ℹ️ Audio",
-                        primary = false,
-                        modifier = Modifier.weight(0.95f),
-                        onClick = onOpenInfoAudio
+                    Text(
+                        text = "Hoy • $clockShort",
+                        color = Color(0xFF90A4AE),
+                        fontSize = 10.sp
                     )
-                    QuickActionButton(
-                        label = "↩ Anterior",
-                        primary = false,
-                        enabled = hasPreviousChannel,
-                        modifier = Modifier.weight(1f),
-                        onClick = onSwitchPreviousChannel
+                }
+
+                if (visibleChannels.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Sin bloques horarios", color = Color(0xFF78909C), fontSize = 12.sp)
+                    }
+                } else {
+                    LazyColumn(
+                        state = epgTimelineState,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRestorer()
+                    ) {
+                        itemsIndexed(visibleChannels, key = { _, ch -> "epg-row-${ch.id}" }) { _, channel ->
+                            val isPlaying = activeChannel?.id == channel.id
+                            val chProgs = EpgRepository.resolveChannelEpg(channel, epgByChannel)
+                            val (nowProg, nextProgs) = EpgRepository.currentAndUpcoming(chProgs, nowEpochSec)
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .focusRestorer()
+                            ) {
+                                if (nowProg == null && nextProgs.isEmpty()) {
+                                    item(key = "live-block-${channel.id}") {
+                                        EpgScheduleBlock(
+                                            timeRange = "En vivo",
+                                            title = "${channel.name} • ${channel.cat}",
+                                            progress = if (isPlaying) 1f else 0f,
+                                            isCurrent = true,
+                                            isPlayingChannel = isPlaying,
+                                            widthDp = 280,
+                                            onClick = { onTuneChannel(channel, isPlaying) }
+                                        )
+                                    }
+                                } else {
+                                    if (nowProg != null) {
+                                        item(key = "now-${channel.id}-${nowProg.start}") {
+                                            EpgScheduleBlock(
+                                                timeRange = EpgRepository.formatRange(nowProg),
+                                                title = nowProg.title,
+                                                progress = EpgRepository.progressFraction(nowProg, nowEpochSec),
+                                                isCurrent = true,
+                                                isPlayingChannel = isPlaying,
+                                                widthDp = 230,
+                                                onClick = { onTuneChannel(channel, isPlaying) }
+                                            )
+                                        }
+                                    }
+                                    items(nextProgs, key = { p -> "next-${channel.id}-${p.start}-${p.title}" }) { prog ->
+                                        EpgScheduleBlock(
+                                            timeRange = EpgRepository.formatRange(prog),
+                                            title = prog.title,
+                                            progress = 0f,
+                                            isCurrent = false,
+                                            isPlayingChannel = false,
+                                            widthDp = 195,
+                                            onClick = { onTuneChannel(channel, isPlaying) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpgScheduleBlock(
+    timeRange: String,
+    title: String,
+    progress: Float,
+    isCurrent: Boolean,
+    isPlayingChannel: Boolean,
+    widthDp: Int,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.04f else 1f, label = "epgBlockScale")
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .width(widthDp.dp)
+            .fillMaxHeight()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                when {
+                    focused -> CardActiveBg
+                    isCurrent && isPlayingChannel -> Color(0xFF1F2F4F)
+                    isCurrent -> Color(0xFF1A2640)
+                    else -> CardBg
+                }
+            )
+            .border(
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) FocusBorderCyan else if (isCurrent && isPlayingChannel) AccentGold else Color(0xFF26334E),
+                shape = RoundedCornerShape(8.dp)
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = timeRange,
+            color = if (isCurrent) AccentGold else MaterialTheme.colorScheme.secondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+        Text(
+            text = title,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = if (isCurrent || focused) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (isCurrent && progress > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFF28354E))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(AccentGold)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * ZONA SUPERIOR HERO (45% + StateFlow) + ZONA INFERIOR CARRUSELES 2:3 (55%) PARA PELÍCULAS VOD
+ */
+@Composable
+private fun TwoZoneVodMoviesScreen(
+    movies: List<MovieItem>,
+    favoriteMovieIds: Set<String>,
+    heroStateFlow: StateFlow<VodHeroState?>,
+    imageLoader: ImageLoader,
+    onHeroFocused: (MovieItem) -> Unit,
+    onToggleMovieFavorite: (String) -> Unit,
+    onPlayMovie: (MovieItem) -> Unit
+) {
+    if (movies.isEmpty()) {
+        LeanbackEmptyState(
+            title = "Sin películas disponibles",
+            subtitle = "Explora la pestaña Ajustes para restaurar el filtro de región a TODOS."
+        )
+        return
+    }
+
+    val hero by heroStateFlow.collectAsState()
+    val rows = remember(movies, favoriteMovieIds) {
+        buildList {
+            val favs = movies.filter { it.id in favoriteMovieIds }
+            if (favs.isNotEmpty()) add("★ Tus Favoritas" to favs)
+            add("Películas Destacadas" to movies.take(25))
+            movies.groupBy { it.effectiveGenre }
+                .entries
+                .sortedByDescending { it.value.size }
+                .forEach { (genre, list) ->
+                    if (list.isNotEmpty()) add(genre to list)
+                }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // ZONA SUPERIOR (45%): Hero Section reactivo por StateFlow
+        VodHeroSection(
+            hero = hero,
+            imageLoader = imageLoader,
+            primaryLabel = "▶ Reproducir",
+            onPrimaryClick = { hero?.movie?.let(onPlayMovie) },
+            onToggleFavorite = { hero?.id?.let(onToggleMovieFavorite) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.45f)
+        )
+
+        // ZONA INFERIOR (55%): Carruseles horizontales LazyRow de pósteres verticales 2:3
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.55f)
+                .focusRestorer()
+        ) {
+            items(rows, key = { "mov-shelf-${it.first}" }) { (rowTitle, itemsList) ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = rowTitle,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp)
                     )
-                    QuickActionButton(
-                        label = "🎬 Ver VOD",
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.focusRestorer()
+                    ) {
+                        items(itemsList, key = { "${rowTitle}-${it.id}" }) { movie ->
+                            val yTag = if (movie.year > 0) " (${movie.year})" else ""
+                            LeanbackPosterCard(
+                                title = "${cleanCommercialText(movie.title)}$yTag",
+                                origin = movie.effectiveCountry,
+                                sourceBadge = if (movie.id in favoriteMovieIds) "★ ${movie.effectiveGenre}" else movie.effectiveGenre,
+                                posterUrl = movie.poster,
+                                imageLoader = imageLoader,
+                                onFocused = { onHeroFocused(movie) },
+                                onClick = { onPlayMovie(movie) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * ZONA SUPERIOR HERO (45% + StateFlow) + ZONA INFERIOR CARRUSELES 2:3 (55%) PARA SERIES VOD
+ */
+@Composable
+private fun TwoZoneVodSeriesScreen(
+    seriesList: List<SeriesIndexItem>,
+    activeSeriesDetail: SeriesDetailResponse?,
+    isLoadingSeriesDetail: Boolean,
+    favoriteSeriesIds: Set<String>,
+    heroStateFlow: StateFlow<VodHeroState?>,
+    imageLoader: ImageLoader,
+    onHeroFocused: (SeriesIndexItem) -> Unit,
+    onSelectSeries: (SeriesIndexItem) -> Unit,
+    onCloseDetail: () -> Unit,
+    onToggleSeriesFavorite: (String) -> Unit,
+    onPlaySeriesPlaylist: (playlist: List<SeriesEpisodeEntry>, index: Int) -> Unit
+) {
+    if (isLoadingSeriesDetail) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = AccentGold)
+                Spacer(modifier = Modifier.height(10.dp))
+                Text("Cargando temporadas y episodios...", color = Color(0xFFB0BEC5), fontSize = 13.sp)
+            }
+        }
+        return
+    }
+
+    if (activeSeriesDetail != null) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(PanelBg)
+                    .padding(14.dp)
+            ) {
+                if (activeSeriesDetail.poster.isNotBlank()) {
+                    AsyncImage(
+                        model = activeSeriesDetail.poster,
+                        imageLoader = imageLoader,
+                        contentDescription = activeSeriesDetail.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(111.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = cleanCommercialText(activeSeriesDetail.title),
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        OriginBadge(origin = activeSeriesDetail.origin)
+                    }
+                    if (activeSeriesDetail.synopsis.isNotBlank()) {
+                        Text(
+                            text = cleanCommercialText(activeSeriesDetail.synopsis),
+                            color = Color(0xFFB0BEC5),
+                            fontSize = 12.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvHeroButton(label = "← Volver", primary = true, onClick = onCloseDetail)
+                        val isFav = activeSeriesDetail.id in favoriteSeriesIds
+                        TvHeroButton(
+                            label = if (isFav) "★ En Favoritos" else "☆ Favorito",
+                            primary = false,
+                            onClick = { onToggleSeriesFavorite(activeSeriesDetail.id) }
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.focusRestorer()
+            ) {
+                activeSeriesDetail.seasons.forEach { season ->
+                    val seasonPlaylist = season.episodes.sortedBy { it.num }.map { ep ->
+                        SeriesEpisodeEntry(
+                            seriesId = activeSeriesDetail.id,
+                            seriesTitle = cleanCommercialText(activeSeriesDetail.title),
+                            seriesOrigin = activeSeriesDetail.origin,
+                            seriesSynopsis = cleanCommercialText(activeSeriesDetail.synopsis),
+                            seriesPoster = activeSeriesDetail.poster,
+                            seasonNumber = season.season,
+                            episode = ep
+                        )
+                    }
+                    item(key = "tv-season-${season.season}") {
+                        Text(
+                            text = "TEMPORADA ${season.season}",
+                            color = AccentGold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(seasonPlaylist.size, key = { idx -> "${season.season}-${seasonPlaylist[idx].episode.id}" }) { idx ->
+                        val ep = seasonPlaylist[idx].episode
+                        var focused by remember { mutableStateOf(false) }
+                        val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "epRowScale")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (focused) CardActiveBg else CardBg)
+                                .border(
+                                    width = if (focused) 2.5.dp else 0.dp,
+                                    color = if (focused) FocusBorderCyan else Color.Transparent,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .onFocusChanged { focused = it.isFocused }
+                                .focusable()
+                                .clickable { onPlaySeriesPlaylist(seasonPlaylist, idx) }
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = "E${ep.num}  •  ${cleanCommercialText(ep.title)}",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    if (seriesList.isEmpty()) {
+        LeanbackEmptyState(
+            title = "Sin series disponibles",
+            subtitle = "Explora Ajustes para restaurar el filtro de región a TODOS."
+        )
+        return
+    }
+
+    val hero by heroStateFlow.collectAsState()
+    val rows = remember(seriesList, favoriteSeriesIds) {
+        buildList {
+            val favs = seriesList.filter { it.id in favoriteSeriesIds }
+            if (favs.isNotEmpty()) add("★ Tus Series Favoritas" to favs)
+            add("Series Recomendadas" to seriesList.take(25))
+            seriesList.groupBy { it.effectiveGenre }
+                .entries
+                .sortedByDescending { it.value.size }
+                .forEach { (genre, list) ->
+                    if (list.isNotEmpty()) add(genre to list)
+                }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        VodHeroSection(
+            hero = hero,
+            imageLoader = imageLoader,
+            primaryLabel = "▶ Ver Episodios",
+            onPrimaryClick = { hero?.series?.let(onSelectSeries) },
+            onToggleFavorite = { hero?.id?.let(onToggleSeriesFavorite) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.45f)
+        )
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.55f)
+                .focusRestorer()
+        ) {
+            items(rows, key = { "ser-shelf-${it.first}" }) { (rowTitle, itemsList) ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = rowTitle,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.focusRestorer()
+                    ) {
+                        items(itemsList, key = { "${rowTitle}-${it.id}" }) { ser ->
+                            val yTag = if (ser.year > 0) " (${ser.year})" else ""
+                            LeanbackPosterCard(
+                                title = "${cleanCommercialText(ser.title)}$yTag",
+                                origin = ser.effectiveCountry,
+                                sourceBadge = if (ser.id in favoriteSeriesIds) "★ ${ser.effectiveGenre}" else ser.effectiveGenre,
+                                posterUrl = ser.poster,
+                                imageLoader = imageLoader,
+                                onFocused = { onHeroFocused(ser) },
+                                onClick = { onSelectSeries(ser) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VodHeroSection(
+    hero: VodHeroState?,
+    imageLoader: ImageLoader,
+    primaryLabel: String,
+    onPrimaryClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0D1424))
+    ) {
+        if (hero != null) {
+            if (hero.posterUrl.isNotBlank()) {
+                AsyncImage(
+                    model = hero.posterUrl,
+                    imageLoader = imageLoader,
+                    contentDescription = hero.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Gradiente horizontal + inferior oscuro tipo Pluto TV Hero
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color(0xF5070A11), Color(0xCC070A11), Color(0x55070A11))
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0x99070A11), BgObsidian)
+                        )
+                    )
+            )
+
+            Column(
+                verticalArrangement = Arrangement.Bottom,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OriginBadge(origin = hero.yearLabel)
+                    if (hero.durationLabel.isNotBlank()) {
+                        OriginBadge(origin = hero.durationLabel)
+                    }
+                    OriginBadge(origin = hero.genre)
+                    if (hero.origin.isNotBlank() && hero.origin != "Otros") {
+                        OriginBadge(origin = hero.origin)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = hero.title,
+                    color = Color.White,
+                    fontSize = 32.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(0.75f)
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = hero.synopsis,
+                    color = Color(0xFFD5DCE4),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(0.72f)
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvHeroButton(label = primaryLabel, primary = true, onClick = onPrimaryClick)
+                    TvHeroButton(
+                        label = if (hero.isFavorite) "★ En Favoritos" else "☆ Favorito",
                         primary = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = onGoToVod
+                        onClick = onToggleFavorite
                     )
                 }
             }
@@ -1949,50 +2513,226 @@ private fun PlutoLiveGuideLayout(
 }
 
 @Composable
-private fun QuickActionButton(
+private fun TvHeroButton(
     label: String,
     primary: Boolean,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    focusRequester: FocusRequester? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "qaScale")
-    val baseMod = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier
-
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "heroBtnScale")
     Box(
         contentAlignment = Alignment.Center,
-        modifier = baseMod
+        modifier = Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    !enabled -> Color(0xFF131A2B)
-                    focused -> Color(0xFFFFD700)
-                    primary -> Color(0xFF283552)
-                    else -> CardBg
+                    focused -> AccentGold
+                    primary -> Color(0xFF283A5E)
+                    else -> Color(0xCC151E31)
                 }
             )
             .border(
                 width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) FocusBorderCyan else if (primary) Color(0xFFFFD700) else Color(0xFF2B3A57),
+                color = if (focused) FocusBorderCyan else if (primary) AccentGold else Color(0xFF334466),
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
-            .focusable(enabled = enabled)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp)
+            .focusable()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            color = when {
-                !enabled -> Color(0xFF546E7A)
-                focused -> Color.Black
-                else -> Color.White
-            },
-            fontSize = 11.sp,
+            color = if (focused) Color.Black else Color.White,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * MINI-GUÍA TRANSLÚCIDA "AL AIRE" EN PANTALLA COMPLETA (Activada con D-Pad Abajo)
+ */
+@Composable
+private fun AlAireMiniGuideOverlay(
+    visible: Boolean,
+    channels: List<ChannelItem>,
+    activeChannel: ChannelItem?,
+    epgByChannel: Map<String, List<EpgProgram>>,
+    nowEpochSec: Long,
+    favoriteChannelIds: Set<String>,
+    imageLoader: ImageLoader,
+    firstFocusRequester: FocusRequester,
+    onSelectChannel: (ChannelItem) -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible && channels.isNotEmpty(),
+        enter = fadeIn() + slideInVertically { it / 2 },
+        exit = fadeOut() + slideOutVertically { it / 2 },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val listState = rememberLazyListState()
+        val activeIndex = remember(channels, activeChannel?.id) {
+            channels.indexOfFirst { it.id == activeChannel?.id }.coerceAtLeast(0)
+        }
+        LaunchedEffect(visible, activeIndex) {
+            if (visible && channels.isNotEmpty()) {
+                runCatching { listState.scrollToItem(activeIndex) }
+                delay(40L)
+                runCatching { firstFocusRequester.requestFocus() }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0xCC060912), Color(0xEB060912))
+                        )
+                    )
+                    .padding(horizontal = 28.dp, vertical = 18.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE53935))
+                        )
+                        Text(
+                            text = "AL AIRE",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "• ${channels.size} canales disponibles",
+                            color = AccentGold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = "◄/► Explorar • OK Sintonizar • ▲ / Atrás Cerrar",
+                        color = Color(0xFFB0BEC5),
+                        fontSize = 11.sp
+                    )
+                }
+
+                LazyRow(
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRestorer()
+                ) {
+                    itemsIndexed(channels, key = { _, ch -> "alaire-${ch.id}" }) { idx, ch ->
+                        val isPlaying = ch.id == activeChannel?.id
+                        val isFav = ch.id in favoriteChannelIds
+                        val (nowProg, _) = EpgRepository.currentAndUpcoming(
+                            EpgRepository.resolveChannelEpg(ch, epgByChannel),
+                            nowEpochSec
+                        )
+                        val cardModifier = if (idx == activeIndex) Modifier.focusRequester(firstFocusRequester) else Modifier
+                        AlAireChannelCard(
+                            channelNumber = idx + 1,
+                            channel = ch,
+                            nowTitle = nowProg?.title.orEmpty(),
+                            isPlaying = isPlaying,
+                            isFav = isFav,
+                            imageLoader = imageLoader,
+                            modifier = cardModifier,
+                            onClick = { onSelectChannel(ch) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlAireChannelCard(
+    channelNumber: Int,
+    channel: ChannelItem,
+    nowTitle: String,
+    isPlaying: Boolean,
+    isFav: Boolean,
+    imageLoader: ImageLoader,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "alAireScale")
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .width(210.dp)
+            .height(98.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                when {
+                    focused -> Color(0xEE223357)
+                    isPlaying -> Color(0xDD1A2947)
+                    else -> Color(0xCC11192B)
+                }
+            )
+            .border(
+                width = if (focused) 2.5.dp else if (isPlaying) 1.5.dp else 1.dp,
+                color = when {
+                    focused -> FocusBorderCyan
+                    isPlaying -> AccentGold
+                    else -> Color(0xFF283552)
+                },
+                shape = RoundedCornerShape(12.dp)
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .clickable(onClick = onClick)
+            .padding(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChannelLogoBox(channel.logo, channel.name, imageLoader, 34)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${channelNumber.toString().padStart(3, '0')} • ${channel.cat}",
+                    color = if (isPlaying) AccentGold else MaterialTheme.colorScheme.secondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = channel.name,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (isFav) {
+                Text("★", color = AccentGold, fontSize = 12.sp)
+            }
+        }
+        Text(
+            text = if (nowTitle.isNotBlank()) "Ahora: $nowTitle" else "${channel.effectiveCountry} • En vivo",
+            color = if (nowTitle.isNotBlank()) AccentGold else Color(0xFFB0BEC5),
+            fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -2003,12 +2743,8 @@ private fun QuickActionButton(
 private fun UnifiedSearchTvScreen(
     searchQuery: String,
     searchCatalogIndex: SearchCatalogIndex,
-    channels: List<ChannelItem>,
-    movies: List<MovieItem>,
-    seriesList: List<SeriesIndexItem>,
     epgByChannel: Map<String, List<EpgProgram>>,
     nowEpochSec: Long,
-    resolutionCache: Map<String, String>,
     favoriteChannelIds: Set<String>,
     imageLoader: ImageLoader,
     onSearchQueryChange: (String) -> Unit,
@@ -2019,7 +2755,7 @@ private fun UnifiedSearchTvScreen(
 ) {
     var localQuery by remember(searchQuery) { mutableStateOf(searchQuery) }
     var searchResult by remember(searchCatalogIndex, searchQuery) {
-        mutableStateOf<SearchFilterResult>(searchCatalogIndex.filter(searchQuery))
+        mutableStateOf(searchCatalogIndex.filter(searchQuery))
     }
 
     LaunchedEffect(localQuery, searchCatalogIndex) {
@@ -2028,14 +2764,10 @@ private fun UnifiedSearchTvScreen(
             .distinctUntilChanged()
             .debounce(300L)
             .mapLatest { q ->
-                withContext(Dispatchers.Default) {
-                    searchCatalogIndex.filter(q)
-                }
+                withContext(Dispatchers.Default) { searchCatalogIndex.filter(q) }
             }
             .flowOn(Dispatchers.Default)
-            .collect { res ->
-                searchResult = res
-            }
+            .collect { res -> searchResult = res }
     }
 
     val matchingChannels = searchResult.channels
@@ -2049,9 +2781,7 @@ private fun UnifiedSearchTvScreen(
             for (ch in matchingChannels) {
                 val progs = EpgRepository.resolveChannelEpg(ch, epgByChannel)
                     .filter { it.end >= nowEpochSec && tvNormalizeText("${it.title} ${it.desc}").contains(normQ) }
-                for (p in progs.take(2)) {
-                    add(ch to p)
-                }
+                for (p in progs.take(2)) add(ch to p)
                 if (size >= 25) break
             }
         }
@@ -2074,8 +2804,8 @@ private fun UnifiedSearchTvScreen(
                     .clip(RoundedCornerShape(10.dp))
                     .background(PanelBg)
                     .border(
-                        width = if (fieldFocused) 2.dp else 1.dp,
-                        color = if (fieldFocused) Color(0xFFFFD700) else Color(0xFF283552),
+                        width = if (fieldFocused) 2.5.dp else 1.dp,
+                        color = if (fieldFocused) FocusBorderCyan else Color(0xFF283552),
                         shape = RoundedCornerShape(10.dp)
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -2085,7 +2815,7 @@ private fun UnifiedSearchTvScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     if (localQuery.isEmpty()) {
                         Text(
-                            text = "Buscar sin tildes en TV en Vivo, Programación EPG, Películas VOD y Series...",
+                            text = "Buscar canales, programación, películas o series...",
                             color = Color(0xFF78909C),
                             fontSize = 13.sp
                         )
@@ -2098,36 +2828,28 @@ private fun UnifiedSearchTvScreen(
                         },
                         singleLine = true,
                         textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                        cursorBrush = SolidColor(Color(0xFFFFD700)),
+                        cursorBrush = SolidColor(AccentGold),
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { fieldFocused = it.isFocused }
                     )
                 }
             }
-            TvActionButton(
-                label = "🎤 Dictar",
-                highlighted = true,
-                onClick = onStartVoiceSearch
-            )
+            TvActionButton(label = "🎤 Dictar", highlighted = true, onClick = onStartVoiceSearch)
             if (searchQuery.isNotBlank()) {
-                TvActionButton(
-                    label = "Limpiar",
-                    highlighted = false,
-                    onClick = { onSearchQueryChange("") }
-                )
+                TvActionButton(label = "Limpiar", highlighted = false, onClick = { onSearchQueryChange("") })
             }
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).focusRestorer(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (matchingEpgPrograms.isNotEmpty()) {
                 item(key = "s-epg-hdr") {
                     Text(
-                        text = "PROGRAMAS EN GUÍA EPG (${matchingEpgPrograms.size})",
-                        color = Color(0xFFFFD700),
+                        text = "PROGRAMAS EN GUÍA (${matchingEpgPrograms.size})",
+                        color = AccentGold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -2174,15 +2896,6 @@ private fun UnifiedSearchTvScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (prog.desc.isNotBlank()) {
-                                    Text(
-                                        text = prog.desc,
-                                        color = Color(0xFF90A4AE),
-                                        fontSize = 10.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
                     }
@@ -2207,14 +2920,12 @@ private fun UnifiedSearchTvScreen(
                         modifier = Modifier.focusRestorer()
                     ) {
                         items(matchingChannels, key = { it.id }) { ch ->
-                            val res = resolutionCache[ch.id] ?: ch.res
                             val (nowProg, _) = EpgRepository.currentAndUpcoming(
                                 EpgRepository.resolveChannelEpg(ch, epgByChannel),
                                 nowEpochSec
                             )
                             CompactChannelCard(
                                 channel = ch,
-                                displayRes = res,
                                 nowTitle = nowProg?.title.orEmpty(),
                                 isFav = ch.id in favoriteChannelIds,
                                 imageLoader = imageLoader,
@@ -2227,8 +2938,8 @@ private fun UnifiedSearchTvScreen(
 
             item(key = "s-mov-hdr") {
                 Text(
-                    text = "PELÍCULAS VOD (${matchingMovies.size})",
-                    color = Color(0xFFFFD700),
+                    text = "PELÍCULAS (${matchingMovies.size})",
+                    color = AccentGold,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -2245,9 +2956,9 @@ private fun UnifiedSearchTvScreen(
                         items(matchingMovies, key = { it.id }) { mov ->
                             val y = if (mov.year > 0) " (${mov.year})" else ""
                             LeanbackPosterCard(
-                                title = "${mov.title}$y",
+                                title = "${cleanCommercialText(mov.title)}$y",
                                 origin = mov.effectiveCountry,
-                                sourceBadge = "${mov.source} • ${mov.res}",
+                                sourceBadge = mov.effectiveGenre,
                                 posterUrl = mov.poster,
                                 imageLoader = imageLoader,
                                 onFocused = {},
@@ -2260,8 +2971,8 @@ private fun UnifiedSearchTvScreen(
 
             item(key = "s-ser-hdr") {
                 Text(
-                    text = "SERIES VOD (${matchingSeries.size})",
-                    color = Color(0xFFFFD700),
+                    text = "SERIES (${matchingSeries.size})",
+                    color = AccentGold,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -2277,9 +2988,9 @@ private fun UnifiedSearchTvScreen(
                     ) {
                         items(matchingSeries, key = { it.id }) { ser ->
                             LeanbackPosterCard(
-                                title = ser.title,
+                                title = cleanCommercialText(ser.title),
                                 origin = ser.effectiveCountry,
-                                sourceBadge = ser.source,
+                                sourceBadge = ser.effectiveGenre,
                                 posterUrl = ser.poster,
                                 imageLoader = imageLoader,
                                 onFocused = {},
@@ -2294,247 +3005,185 @@ private fun UnifiedSearchTvScreen(
 }
 
 @Composable
-private fun RecentsTvScreen(
-    recentChannels: List<ChannelItem>,
-    epgByChannel: Map<String, List<EpgProgram>>,
-    nowEpochSec: Long,
-    resolutionCache: Map<String, String>,
-    favoriteChannelIds: Set<String>,
-    imageLoader: ImageLoader,
-    onTuneChannel: (ChannelItem) -> Unit
-) {
-    if (recentChannels.isEmpty()) {
-        LeanbackEmptyState(
-            title = "Sin canales recientes todavía",
-            subtitle = "Sintoniza cualquier canal desde TV en Vivo y los últimos 10 aparecerán aquí."
-        )
-        return
-    }
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "ÚLTIMOS ${recentChannels.size} CANALES VISTOS",
-            color = Color(0xFFFFD700),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(recentChannels, key = { "rec-${it.id}" }) { ch ->
-                val res = resolutionCache[ch.id] ?: ch.res
-                val (nowProg, _) = EpgRepository.currentAndUpcoming(
-                    EpgRepository.resolveChannelEpg(ch, epgByChannel),
-                    nowEpochSec
-                )
-                var focused by remember { mutableStateOf(false) }
-                val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "recRowScale")
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (focused) CardActiveBg else CardBg)
-                        .border(
-                            width = if (focused) 2.5.dp else 0.dp,
-                            color = if (focused) FocusBorderCyan else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        .onFocusChanged { focused = it.isFocused }
-                        .focusable()
-                        .clickable { onTuneChannel(ch) }
-                        .padding(12.dp)
-                ) {
-                    ChannelLogoBox(ch.logo, ch.name, imageLoader, 38)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${ch.name} ($res)",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (nowProg != null) "Ahora: ${nowProg.title} • ${ch.effectiveSource}" else "${ch.cat} • ${ch.effectiveSource} • ${ch.effectiveCountry}",
-                            color = if (nowProg != null) Color(0xFFFFD700) else Color(0xFF90A4AE),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (ch.id in favoriteChannelIds) {
-                        Text("★", color = Color(0xFFFFD700), fontSize = 15.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    OriginBadge(origin = res)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusDashboardTvScreen(
-    catalogSourceLabel: String,
-    spanishDateText: String,
-    liveClockText: String,
-    telemetry: PlayerTelemetry,
-    hudBandwidthEnabled: Boolean,
+private fun CommercialSettingsTvScreen(
+    selectedOrigin: String,
+    aspectMode: VideoAspectMode,
     sleepTimerMinutes: Int,
-    epgCoveragePct: Double,
-    v1RescuedCount: Int,
-    channels: List<ChannelItem>,
+    isRefreshing: Boolean,
+    channelsCount: Int,
     moviesCount: Int,
     seriesCount: Int,
-    favCount: Int,
-    recentsCount: Int,
-    onToggleHudBandwidth: () -> Unit,
+    favoritesCount: Int,
+    spanishDateText: String,
+    clockFull: String,
+    onSelectOrigin: (String) -> Unit,
+    onCycleAspectMode: () -> Unit,
     onCycleSleepTimer: () -> Unit,
     onRefreshCatalog: () -> Unit
 ) {
-    val bySource = remember(channels) {
-        channels.groupingBy { it.effectiveSource }.eachCount().entries.sortedByDescending { it.value }
-    }
-    val byBelt = remember(channels) {
-        channels.groupingBy { it.effectiveBelt }.eachCount().entries.sortedByDescending { it.value }
-    }
-    val withBackupsCount = remember(channels) {
-        channels.count { it.backup_urls.isNotEmpty() }
-    }
-
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .focusRestorer(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "st-header") {
+        item(key = "set-header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
-                    .padding(16.dp),
+                    .padding(18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
                     Text(
-                        text = "📊 ESTADO XPLUTO TV v2.6.1",
-                        color = Color(0xFFFFD700),
-                        fontSize = 16.sp,
+                        text = "Ajustes",
+                        color = Color.White,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "$spanishDateText  •  $liveClockText",
+                        text = "$spanishDateText  •  $clockFull",
                         color = MaterialTheme.colorScheme.secondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TvActionButton(
-                        label = if (hudBandwidthEnabled) "HUD Red: ON" else "HUD Red: OFF",
-                        highlighted = hudBandwidthEnabled,
-                        onClick = onToggleHudBandwidth
-                    )
-                    TvActionButton(
-                        label = if (sleepTimerMinutes <= 0) "⏲️ Apagado: Off" else "⏲️ ${sleepTimerMinutes}m",
-                        highlighted = sleepTimerMinutes > 0,
-                        onClick = onCycleSleepTimer
-                    )
-                    TvActionButton(
-                        label = "🔄 Actualizar",
-                        highlighted = false,
-                        onClick = onRefreshCatalog
-                    )
-                }
+                OriginBadge(origin = "XPluto TV v2.6.2")
             }
         }
 
-        item(key = "st-metrics") {
+        item(key = "set-controls") {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                StatusCard(
-                    title = "Red & ABR en Vivo",
-                    value = "↓ ${telemetry.rxSpeedText}",
-                    sub = "Est: ${telemetry.estimatedBandwidthMbps} • ${telemetry.liveResolution}",
-                    modifier = Modifier.weight(1f)
+                SettingsActionTile(
+                    title = "Relación de Aspecto",
+                    value = aspectMode.label,
+                    hint = "Alternar formato de pantalla",
+                    modifier = Modifier.weight(1f),
+                    onClick = onCycleAspectMode
                 )
-                StatusCard(
-                    title = "Modo FTA / Satelital",
-                    value = "Señales Abiertas",
-                    sub = "Solo FTA y TDT en español • Rescate v1: $v1RescuedCount",
-                    modifier = Modifier.weight(1f)
+                SettingsActionTile(
+                    title = "Temporizador de Apagado",
+                    value = if (sleepTimerMinutes <= 0) "Desactivado" else "${sleepTimerMinutes} minutos",
+                    hint = "Programar apagado automático",
+                    modifier = Modifier.weight(1f),
+                    onClick = onCycleSleepTimer
                 )
-                StatusCard(
-                    title = "Catálogo y EPG Real",
-                    value = "${channels.size} TV • $moviesCount Cine",
-                    sub = "$seriesCount Series • $favCount Fav • EPG ${epgCoveragePct.toInt()}%",
-                    modifier = Modifier.weight(1f)
+                SettingsActionTile(
+                    title = "Guía y Catálogo",
+                    value = if (isRefreshing) "Actualizando..." else "Actualizar ahora",
+                    hint = "$channelsCount canales • $moviesCount películas • $seriesCount series",
+                    modifier = Modifier.weight(1f),
+                    onClick = onRefreshCatalog
                 )
             }
         }
 
-        item(key = "st-source-origin") {
+        item(key = "set-region") {
             Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(16.dp)
             ) {
                 Text(
-                    text = "CANALES EN VIVO POR PLATAFORMA FAST (${channels.size}) • CON RESPALDO ($withBackupsCount) • RECIENTES ($recentsCount)",
-                    color = MaterialTheme.colorScheme.secondary,
+                    text = "REGIÓN PREFERIDA",
+                    color = AccentGold,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                Text(
-                    text = catalogSourceLabel,
-                    color = Color(0xFF90A4AE),
-                    fontSize = 11.sp
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(bySource, key = { it.key }) { (src, count) ->
-                        Column(
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                    modifier = Modifier.focusRestorer()
+                ) {
+                    items(CatalogConstants.COUNTRY_FILTERS, key = { "set-c-$it" }) { country ->
+                        val selected = selectedOrigin == country
+                        var focused by remember { mutableStateOf(false) }
+                        val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "regChip")
+                        Box(
                             modifier = Modifier
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(CardBg)
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .background(if (selected) AccentGold else if (focused) CardActiveBg else CardBg)
+                                .border(
+                                    width = if (focused) 2.5.dp else 0.dp,
+                                    color = if (focused) FocusBorderCyan else Color.Transparent,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .onFocusChanged { focused = it.isFocused }
+                                .focusable()
+                                .clickable { onSelectOrigin(country) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Text(src, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text("$count canales", color = Color(0xFFFFD700), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = country,
+                                color = if (selected) Color.Black else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "DISTRIBUCIÓN POR CINTURÓN SATELITAL / PLATAFORMA",
-                    color = Color(0xFFFFD700),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(byBelt, key = { "belt-${it.key}" }) { (belt, count) ->
-                        Column(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(CardBg)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(belt, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("$count canales", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+            }
+        }
+
+        item(key = "set-summary") {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SummaryInfoTile(title = "Canales en Vivo", value = "$channelsCount", modifier = Modifier.weight(1f))
+                SummaryInfoTile(title = "Películas VOD", value = "$moviesCount", modifier = Modifier.weight(1f))
+                SummaryInfoTile(title = "Series VOD", value = "$seriesCount", modifier = Modifier.weight(1f))
+                SummaryInfoTile(title = "Tus Favoritos", value = "$favoritesCount", modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun StatusCard(title: String, value: String, sub: String, modifier: Modifier = Modifier) {
+private fun SettingsActionTile(
+    title: String,
+    value: String,
+    hint: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "setTileScale")
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) CardActiveBg else PanelBg)
+            .border(
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) FocusBorderCyan else Color(0xFF23304A),
+                shape = RoundedCornerShape(14.dp)
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .clickable(onClick = onClick)
+            .padding(16.dp)
+    ) {
+        Text(title, color = Color(0xFF90A4AE), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = AccentGold, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(hint, color = Color(0xFFCFD8DC), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SummaryInfoTile(title: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -2543,16 +3192,13 @@ private fun StatusCard(title: String, value: String, sub: String, modifier: Modi
     ) {
         Text(title, color = Color(0xFF90A4AE), fontSize = 11.sp, fontWeight = FontWeight.Medium)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(sub, color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp, maxLines = 1)
+        Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
 @Composable
 private fun CompactChannelCard(
     channel: ChannelItem,
-    displayRes: String,
     nowTitle: String,
     isFav: Boolean,
     imageLoader: ImageLoader,
@@ -2578,14 +3224,11 @@ private fun CompactChannelCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ChannelLogoBox(channel.logo, channel.name, imageLoader, 36)
-            OriginBadge(origin = displayRes)
-            if (channel.backup_urls.isNotEmpty()) {
-                BackupCountBadge(count = channel.backup_urls.size)
-            }
+            OriginBadge(origin = channel.cat)
         }
         Spacer(modifier = Modifier.height(7.dp))
         Text(
-            text = "${channel.name} ($displayRes)",
+            text = channel.name,
             color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -2593,486 +3236,12 @@ private fun CompactChannelCard(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = if (nowTitle.isNotBlank()) "Ahora: $nowTitle" else "${channel.effectiveSource} • ${channel.effectiveCountry}${if (isFav) " • ★" else ""}",
-            color = if (nowTitle.isNotBlank() || isFav) Color(0xFFFFD700) else Color(0xFF90A4AE),
+            text = if (nowTitle.isNotBlank()) "Ahora: $nowTitle" else "${channel.effectiveCountry}${if (isFav) " • ★" else ""}",
+            color = if (nowTitle.isNotBlank() || isFav) AccentGold else Color(0xFF90A4AE),
             fontSize = 10.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-@Composable
-private fun MagisMoviesLeanback(
-    movies: List<MovieItem>,
-    selectedOrigin: String,
-    favoriteMovieIds: Set<String>,
-    imageLoader: ImageLoader,
-    onToggleMovieFavorite: (String) -> Unit,
-    onPlayMovie: (MovieItem) -> Unit
-) {
-    if (movies.isEmpty()) {
-        LeanbackEmptyState(
-            title = "Sin películas VOD en este filtro ($selectedOrigin)",
-            subtitle = "Cambia el país a TODOS o categoría a Todas para ver Cine Clásico VOD."
-        )
-        return
-    }
-
-    var spotlightMovie by remember(movies) { mutableStateOf(movies.first()) }
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val yearLabel = if (spotlightMovie.year > 0) "${spotlightMovie.year}" else "Clásico"
-        val durSuffix = if (spotlightMovie.effectiveDuration > 0) " • ${spotlightMovie.effectiveDuration} min" else ""
-        LeanbackVodSpotlightBanner(
-            title = spotlightMovie.title,
-            yearLabel = yearLabel,
-            category = "${spotlightMovie.effectiveGenre}$durSuffix",
-            origin = spotlightMovie.effectiveCountry,
-            sourceLabel = "${spotlightMovie.source} • ${spotlightMovie.res}",
-            posterUrl = spotlightMovie.poster,
-            synopsis = spotlightMovie.synopsis.ifBlank { "Presiona OK sobre la carátula para iniciar la reproducción." },
-            isFavorite = spotlightMovie.id in favoriteMovieIds,
-            imageLoader = imageLoader,
-            primaryButtonLabel = "▶ Reproducir",
-            onPrimaryClick = { onPlayMovie(spotlightMovie) },
-            onToggleFavorite = { onToggleMovieFavorite(spotlightMovie.id) }
-        )
-
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 165.dp),
-            contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .focusRestorer()
-        ) {
-            items(movies, key = { it.id }) { movie ->
-                val yTag = if (movie.year > 0) " (${movie.year})" else ""
-                LeanbackPosterCard(
-                    title = "${movie.title}$yTag",
-                    origin = movie.effectiveCountry,
-                    sourceBadge = if (movie.id in favoriteMovieIds) "★ ${movie.effectiveGenre} • ${movie.res}" else "${movie.effectiveGenre} • ${movie.res}",
-                    posterUrl = movie.poster,
-                    imageLoader = imageLoader,
-                    fillGridWidth = true,
-                    onFocused = { spotlightMovie = movie },
-                    onClick = { onPlayMovie(movie) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MagisSeriesLeanback(
-    seriesList: List<SeriesIndexItem>,
-    activeSeriesDetail: SeriesDetailResponse?,
-    isLoadingSeriesDetail: Boolean,
-    favoriteSeriesIds: Set<String>,
-    imageLoader: ImageLoader,
-    onSelectSeries: (SeriesIndexItem) -> Unit,
-    onCloseDetail: () -> Unit,
-    onToggleSeriesFavorite: (String) -> Unit,
-    onPlaySeriesPlaylist: (playlist: List<SeriesEpisodeEntry>, index: Int) -> Unit
-) {
-    if (isLoadingSeriesDetail) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Color(0xFFFFD700))
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("Cargando temporadas y episodios...", color = Color(0xFFB0BEC5), fontSize = 13.sp)
-            }
-        }
-        return
-    }
-
-    if (activeSeriesDetail != null) {
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(PanelBg)
-                    .padding(12.dp)
-            ) {
-                if (activeSeriesDetail.poster.isNotBlank()) {
-                    AsyncImage(
-                        model = activeSeriesDetail.poster,
-                        imageLoader = imageLoader,
-                        contentDescription = activeSeriesDetail.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .width(74.dp)
-                            .height(106.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = activeSeriesDetail.title,
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        OriginBadge(origin = activeSeriesDetail.origin)
-                    }
-                    if (activeSeriesDetail.synopsis.isNotBlank()) {
-                        Text(
-                            text = activeSeriesDetail.synopsis,
-                            color = Color(0xFFB0BEC5),
-                            fontSize = 12.sp,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TvActionButton(label = "← Volver", highlighted = true, onClick = onCloseDetail)
-                        val isFav = activeSeriesDetail.id in favoriteSeriesIds
-                        TvActionButton(
-                            label = if (isFav) "★ En Favoritos" else "☆ Agregar a Favoritos",
-                            highlighted = isFav,
-                            onClick = { onToggleSeriesFavorite(activeSeriesDetail.id) }
-                        )
-                    }
-                }
-            }
-
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                activeSeriesDetail.seasons.forEach { season ->
-                    val seasonPlaylist = season.episodes.sortedBy { it.num }.map { ep ->
-                        SeriesEpisodeEntry(
-                            seriesId = activeSeriesDetail.id,
-                            seriesTitle = activeSeriesDetail.title,
-                            seriesOrigin = activeSeriesDetail.origin,
-                            seriesSynopsis = activeSeriesDetail.synopsis,
-                            seriesPoster = activeSeriesDetail.poster,
-                            seasonNumber = season.season,
-                            episode = ep
-                        )
-                    }
-                    item(key = "tv-season-${season.season}") {
-                        Text(
-                            text = "TEMPORADA ${season.season}",
-                            color = Color(0xFFFFD700),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                        )
-                    }
-                    items(seasonPlaylist.size, key = { idx -> "${season.season}-${seasonPlaylist[idx].episode.id}" }) { idx ->
-                        val ep = seasonPlaylist[idx].episode
-                        var focused by remember { mutableStateOf(false) }
-                        val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "epRowScale")
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (focused) CardActiveBg else CardBg)
-                                .border(
-                                    width = if (focused) 2.5.dp else 0.dp,
-                                    color = if (focused) FocusBorderCyan else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .onFocusChanged { focused = it.isFocused }
-                                .focusable()
-                                .clickable {
-                                    onPlaySeriesPlaylist(seasonPlaylist, idx)
-                                }
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = "E${ep.num}  •  ${ep.title}",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    if (seriesList.isEmpty()) {
-        LeanbackEmptyState(
-            title = "Catálogo VOD de Series vacío en este filtro",
-            subtitle = "Cambia el país a TODOS o presiona Actualizar para cargar Series Archive.org VOD."
-        )
-        return
-    }
-
-    var spotlightSeries by remember(seriesList) { mutableStateOf(seriesList.first()) }
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val serYearLabel = if (spotlightSeries.year > 0) "${spotlightSeries.year}" else "Serie"
-        LeanbackVodSpotlightBanner(
-            title = spotlightSeries.title,
-            yearLabel = serYearLabel,
-            category = spotlightSeries.effectiveGenre,
-            origin = spotlightSeries.effectiveCountry,
-            sourceLabel = "${spotlightSeries.source} • ${spotlightSeries.res}",
-            posterUrl = spotlightSeries.poster,
-            synopsis = spotlightSeries.synopsis.ifBlank { "Presiona OK sobre una serie para explorar temporadas y episodios." },
-            isFavorite = spotlightSeries.id in favoriteSeriesIds,
-            imageLoader = imageLoader,
-            primaryButtonLabel = "Ver episodios",
-            onPrimaryClick = { onSelectSeries(spotlightSeries) },
-            onToggleFavorite = { onToggleSeriesFavorite(spotlightSeries.id) }
-        )
-
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 165.dp),
-            contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .focusRestorer()
-        ) {
-            items(seriesList, key = { it.id }) { series ->
-                val yTag = if (series.year > 0) " (${series.year})" else ""
-                LeanbackPosterCard(
-                    title = "${series.title}$yTag",
-                    origin = series.effectiveCountry,
-                    sourceBadge = if (series.id in favoriteSeriesIds) "★ ${series.effectiveGenre}" else "${series.effectiveGenre} • ${series.source}",
-                    posterUrl = series.poster,
-                    imageLoader = imageLoader,
-                    fillGridWidth = true,
-                    onFocused = { spotlightSeries = series },
-                    onClick = { onSelectSeries(series) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MagisFavoritesLeanback(
-    favChannels: List<ChannelItem>,
-    favMovies: List<MovieItem>,
-    favSeries: List<SeriesIndexItem>,
-    epgByChannel: Map<String, List<EpgProgram>>,
-    nowEpochSec: Long,
-    resolutionCache: Map<String, String>,
-    imageLoader: ImageLoader,
-    onTuneChannel: (ChannelItem) -> Unit,
-    onPlayMovie: (MovieItem) -> Unit,
-    onSelectSeries: (SeriesIndexItem) -> Unit
-) {
-    if (favChannels.isEmpty() && favMovies.isEmpty() && favSeries.isEmpty()) {
-        LeanbackEmptyState(
-            title = "Tu sección ★ Favoritos está vacía",
-            subtitle = "Marca canales, películas o series con [★ Favorito] y se guardarán por ID estable."
-        )
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        if (favChannels.isNotEmpty()) {
-            item(key = "fav-live-hdr") {
-                Text(
-                    text = "CANALES FAVORITOS (${favChannels.size})",
-                    color = Color(0xFFFFD700),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            item(key = "fav-live-row") {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier.focusRestorer()
-                ) {
-                    items(favChannels, key = { it.id }) { ch ->
-                        val res = resolutionCache[ch.id] ?: ch.res
-                        val (nowProg, _) = EpgRepository.currentAndUpcoming(
-                            EpgRepository.resolveChannelEpg(ch, epgByChannel),
-                            nowEpochSec
-                        )
-                        CompactChannelCard(
-                            channel = ch,
-                            displayRes = res,
-                            nowTitle = nowProg?.title.orEmpty(),
-                            isFav = true,
-                            imageLoader = imageLoader,
-                            onClick = { onTuneChannel(ch) }
-                        )
-                    }
-                }
-            }
-        }
-
-        if (favMovies.isNotEmpty()) {
-            item(key = "fav-mov-hdr") {
-                Text(
-                    text = "PELÍCULAS VOD FAVORITAS (${favMovies.size})",
-                    color = Color(0xFFFFD700),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            item(key = "fav-mov-row") {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                    modifier = Modifier.focusRestorer()
-                ) {
-                    items(favMovies, key = { it.id }) { mov ->
-                        LeanbackPosterCard(
-                            title = mov.title,
-                            origin = mov.effectiveCountry,
-                            sourceBadge = "★ ${mov.source}",
-                            posterUrl = mov.poster,
-                            imageLoader = imageLoader,
-                            onFocused = {},
-                            onClick = { onPlayMovie(mov) }
-                        )
-                    }
-                }
-            }
-        }
-
-        if (favSeries.isNotEmpty()) {
-            item(key = "fav-ser-hdr") {
-                Text(
-                    text = "SERIES VOD FAVORITAS (${favSeries.size})",
-                    color = Color(0xFFFFD700),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            item(key = "fav-ser-row") {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                    modifier = Modifier.focusRestorer()
-                ) {
-                    items(favSeries, key = { it.id }) { ser ->
-                        LeanbackPosterCard(
-                            title = ser.title,
-                            origin = ser.effectiveCountry,
-                            sourceBadge = "★ ${ser.source}",
-                            posterUrl = ser.poster,
-                            imageLoader = imageLoader,
-                            onFocused = {},
-                            onClick = { onSelectSeries(ser) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LeanbackVodSpotlightBanner(
-    title: String,
-    yearLabel: String = "",
-    category: String,
-    origin: String,
-    sourceLabel: String,
-    posterUrl: String,
-    synopsis: String,
-    isFavorite: Boolean,
-    imageLoader: ImageLoader,
-    primaryButtonLabel: String,
-    onPrimaryClick: () -> Unit,
-    onToggleFavorite: () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(Color(0xFF17223B), PanelBg)
-                )
-            )
-            .padding(12.dp)
-    ) {
-        if (posterUrl.isNotBlank()) {
-            AsyncImage(
-                model = posterUrl,
-                imageLoader = imageLoader,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .width(78.dp)
-                    .height(114.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF0D121D))
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OriginBadge(origin = origin)
-                if (yearLabel.isNotBlank()) {
-                    OriginBadge(origin = "Año: $yearLabel")
-                }
-                Text(
-                    text = category,
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                if (sourceLabel.isNotBlank()) {
-                    Text(
-                        text = "• $sourceLabel",
-                        color = Color(0xFFFFD700),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = synopsis,
-                color = Color(0xFFB0BEC5),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvActionButton(label = primaryButtonLabel, highlighted = true, onClick = onPrimaryClick)
-                TvActionButton(
-                    label = if (isFavorite) "★ En Favoritos" else "☆ Favorito",
-                    highlighted = isFavorite,
-                    onClick = onToggleFavorite
-                )
-            }
-        }
     }
 }
 
@@ -3083,16 +3252,15 @@ private fun LeanbackPosterCard(
     sourceBadge: String,
     posterUrl: String,
     imageLoader: ImageLoader,
-    fillGridWidth: Boolean = false,
     onFocused: () -> Unit,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "posterScale")
-    val sizeMod = if (fillGridWidth) Modifier.fillMaxWidth() else Modifier.width(165.dp)
 
     Column(
-        modifier = sizeMod
+        modifier = Modifier
+            .width(134.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) CardActiveBg else CardBg)
@@ -3123,26 +3291,26 @@ private fun LeanbackPosterCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(5.dp)
-            ) {
-                OriginBadge(origin = origin)
+            if (origin.isNotBlank() && origin != "Otros") {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                ) {
+                    OriginBadge(origin = origin)
+                }
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = title,
             color = Color.White,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = if (focused) {
-                Modifier
-                    .fillMaxWidth()
-                    .basicMarquee(iterations = Int.MAX_VALUE)
+                Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE)
             } else {
                 Modifier.fillMaxWidth()
             }
@@ -3151,7 +3319,7 @@ private fun LeanbackPosterCard(
             Text(
                 text = sourceBadge,
                 color = MaterialTheme.colorScheme.secondary,
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -3172,7 +3340,7 @@ private fun LeanbackEmptyState(title: String, subtitle: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = title,
-                color = Color(0xFFFFD700),
+                color = AccentGold,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )

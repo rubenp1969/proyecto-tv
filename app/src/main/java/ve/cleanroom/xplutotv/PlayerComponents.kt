@@ -1387,7 +1387,7 @@ fun Media3PlayerSurface(
                             playbackState == PlaybackUiState.RECONNECTING ->
                                 "Reconectando... (${telemetry.reconnectAttempt}/3)"
                             isLive -> "Conectando señal..."
-                            else -> "Cargando VOD..."
+                            else -> "Cargando contenido..."
                         },
                         color = Color.White,
                         fontSize = 13.sp,
@@ -1472,18 +1472,6 @@ fun Media3PlayerSurface(
             }
         }
 
-        BandwidthHudBadge(
-            visible = hudBandwidthEnabled,
-            rxSpeedText = telemetry.rxSpeedText,
-            liveResolution = telemetry.liveResolution,
-            isAbrActive = isAbrSource || telemetry.selectedQualityHeight == 0,
-            clockText = clockText,
-            sleepRemainingMin = sleepRemainingMin,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(horizontal = 32.dp, vertical = 20.dp)
-        )
-
         if (telemetry.isTranslateCcActive && telemetry.translatedSubText.isNotBlank()) {
             Box(
                 modifier = Modifier
@@ -1561,7 +1549,7 @@ fun DisplayOverlayPanel(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "DISPLAY XPLUTO TV • TELEMETRÍA Y EPG",
+                        text = "INFORMACIÓN DE EMISIÓN",
                         color = Color(0xFF90A4AE),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -1640,33 +1628,19 @@ fun DisplayOverlayPanel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 DisplayMetricCard(
-                    label = "Resolución Nativa → ABR Actual",
-                    value = "$nativeRes → ${telemetry.liveResolution}${if (telemetry.selectedQualityHeight == 0) " (ABR)" else " (Manual)"}",
+                    label = "Calidad de Imagen",
+                    value = if (telemetry.selectedQualityHeight == 0) {
+                        "Automática (${telemetry.liveResolution.ifBlank { nativeRes }})"
+                    } else {
+                        heightToResBadge(telemetry.selectedQualityHeight)
+                    },
                     accent = Color(0xFFFFD700),
                     modifier = Modifier.weight(1f)
                 )
                 DisplayMetricCard(
-                    label = "Consumo en Vivo / Est. Red",
-                    value = "↓ ${telemetry.rxSpeedText}  •  Est: ${telemetry.estimatedBandwidthMbps}",
+                    label = "Señal y Región",
+                    value = "${sourceLabel.ifBlank { "Señal Abierta" }}  •  ${countryLabel.ifBlank { "Latinoamérica" }}",
                     accent = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                DisplayMetricCard(
-                    label = "Plataforma FAST / País",
-                    value = "${sourceLabel.ifBlank { "FAST" }}  •  ${countryLabel.ifBlank { "Latinoamérica" }}",
-                    accent = Color.White,
-                    modifier = Modifier.weight(1f)
-                )
-                DisplayMetricCard(
-                    label = "Códecs Video / Audio",
-                    value = "${telemetry.videoCodec.ifBlank { "H264" }} / ${telemetry.audioCodec.ifBlank { "AAC" }}",
-                    accent = Color(0xFFB0BEC5),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1676,12 +1650,6 @@ fun DisplayOverlayPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                TvActionButton(
-                    label = if (hudBandwidthEnabled) "HUD Red: ON" else "HUD Red: OFF",
-                    highlighted = hudBandwidthEnabled,
-                    onClick = onToggleHudBandwidth
-                )
-
                 val sleepLabel = if (sleepTimerMinutes <= 0) "⏲️ Apagado: Off" else "⏲️ Apagado: ${sleepTimerMinutes}m"
                 TvActionButton(
                     label = sleepLabel,
@@ -1689,7 +1657,7 @@ fun DisplayOverlayPanel(
                     onClick = onCycleSleepTimer
                 )
 
-                val qLabel = if (telemetry.selectedQualityHeight == 0) "Calidad: Auto ABR" else "Calidad: ${heightToResBadge(telemetry.selectedQualityHeight)}"
+                val qLabel = if (telemetry.selectedQualityHeight == 0) "Calidad: Auto" else "Calidad: ${heightToResBadge(telemetry.selectedQualityHeight)}"
                 TvActionButton(
                     label = qLabel,
                     highlighted = false,
@@ -1941,7 +1909,7 @@ fun TrackAndInfoOverlay(
                     )
                     val beltSuffix = if (beltLabel.isNotBlank() && beltLabel != source) "  •  $beltLabel" else ""
                     Text(
-                        text = "$category  •  $source$beltSuffix  •  $country  •  ${telemetry.videoCodec} / ${telemetry.audioCodec}",
+                        text = "$category  •  $source$beltSuffix  •  $country",
                         color = Color(0xFFB0BEC5),
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -1994,10 +1962,10 @@ fun TrackAndInfoOverlay(
                     }
                 }
 
-                if (sources.isNotEmpty()) {
+                if (sources.size > 1) {
                     item(key = "sources-header") {
                         Text(
-                            text = "SELECTOR MANUAL DE FUENTES (${sources.size})",
+                            text = "SEÑALES ALTERNATIVAS (${sources.size})",
                             color = MaterialTheme.colorScheme.secondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -2006,10 +1974,9 @@ fun TrackAndInfoOverlay(
                     }
                     items(sources.size, key = { idx -> "src-$idx-${sources[idx].url}" }) { idx ->
                         val src = sources[idx]
-                        val roleTag = if (idx == 0) "Principal" else "Respaldo"
-                        val ytTag = if (src.isYouTubeLive) " • YouTube Live" else ""
+                        val roleTag = if (idx == 0) "Principal" else "Alternativa"
                         TrackSelectRow(
-                            label = "Fuente ${idx + 1} ($roleTag) • ${src.source} • ${src.res}$ytTag",
+                            label = "Señal ${idx + 1} ($roleTag) • ${src.res}",
                             selected = idx == activeSourceIndex,
                             onClick = { onSelectSource(idx) }
                         )
@@ -2018,7 +1985,7 @@ fun TrackAndInfoOverlay(
 
                 item(key = "quality-header") {
                     Text(
-                        text = "CALIDAD DE VIDEO (ABR)",
+                        text = "CALIDAD DE VIDEO",
                         color = Color(0xFFFFD700),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -2027,15 +1994,14 @@ fun TrackAndInfoOverlay(
                 }
                 item(key = "quality-auto") {
                     TrackSelectRow(
-                        label = "Auto (ABR Inteligente)",
+                        label = "Automática (Recomendada)",
                         selected = telemetry.selectedQualityHeight == 0,
                         onClick = { onSelectQuality(0) }
                     )
                 }
                 items(telemetry.videoQualities, key = { "q-${it.heightPx}" }) { q ->
-                    val kbText = if (q.bitrateKbps > 0) " (${q.bitrateKbps} kbps)" else ""
                     TrackSelectRow(
-                        label = "${q.label}$kbText",
+                        label = q.label,
                         selected = telemetry.selectedQualityHeight == q.heightPx,
                         onClick = { onSelectQuality(q.heightPx) }
                     )
@@ -2454,7 +2420,10 @@ fun MagisFullscreenOsd(
                                 OriginBadge(origin = beltLabel)
                                 Spacer(modifier = Modifier.width(6.dp))
                             }
-                            OriginBadge(origin = "${telemetry.liveResolution.ifBlank { nativeRes }} • ↓ ${telemetry.rxSpeedText}")
+                            val resTag = telemetry.liveResolution.ifBlank { nativeRes }
+                            if (resTag.isNotBlank() && resTag != "Auto") {
+                                OriginBadge(origin = resTag)
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -2597,17 +2566,9 @@ fun MagisFullscreenOsd(
                                 }
 
                                 CompactOsdButton(
-                                    label = telemetry.engineMode.badge,
-                                    highlighted = telemetry.engineMode == PlayerEngineMode.ENGINE_2_COMPAT,
-                                    isFirstInRow = isLive,
-                                    onDown = downToScrubber,
-                                    onFocused = onButtonFocusMoved,
-                                    onClick = onToggleEngine
-                                )
-
-                                CompactOsdButton(
                                     label = if (telemetry.isTranslateCcActive) "CC (ES)" else "CC",
                                     highlighted = telemetry.isTranslateCcActive,
+                                    isFirstInRow = isLive,
                                     onDown = downToScrubber,
                                     onFocused = onButtonFocusMoved,
                                     onClick = onOpenCcMenu
@@ -2622,7 +2583,7 @@ fun MagisFullscreenOsd(
                                 )
 
                                 CompactOsdButton(
-                                    label = if (sourcesCount > 1) "ℹ️ Info / Fuentes ($sourcesCount)" else "ℹ️ Info / Fuentes",
+                                    label = "ℹ️ Detalles",
                                     highlighted = false,
                                     focusRequester = if (isLive) firstButtonFocusRequester else null,
                                     onDown = downToScrubber,
