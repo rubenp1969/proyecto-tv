@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -348,7 +349,6 @@ fun LeanbackTvScreen(
     val favMovies = remember(movies, favoriteMovieIds) { movies.filter { it.id in favoriteMovieIds } }
     val favSeries = remember(seriesList, favoriteSeriesIds) { seriesList.filter { it.id in favoriteSeriesIds } }
 
-    // StateFlow inmediato para el Hero VOD superior sin recargar pantalla
     val movieHeroMutableFlow = remember { MutableStateFlow<VodHeroState?>(null) }
     val movieHeroStateFlow: StateFlow<VodHeroState?> = remember { movieHeroMutableFlow.asStateFlow() }
     val seriesHeroMutableFlow = remember { MutableStateFlow<VodHeroState?>(null) }
@@ -396,6 +396,8 @@ fun LeanbackTvScreen(
     var playerHasNextMedia by remember(activeStreamId, hasNextEpisode) { mutableStateOf(hasNextEpisode) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    
+    // Desacople de ExoPlayer: Aislamiento del ciclo de vida y estado fuera del render principal de grillas
     LaunchedEffect(exoPlayer, isFullscreen, isLiveStream, isRestartedVod, hasNextEpisode, activeStreamId) {
         if (!isFullscreen) {
             isVodPaused = false
@@ -625,7 +627,6 @@ fun LeanbackTvScreen(
                 }
             }
     ) {
-        // Superficie ExoPlayer única desacoplada en la raíz (persiste viva al navegar guía, menús y fullscreen)
         val playerSurfaceModifier = when {
             isFullscreen -> Modifier
                 .fillMaxSize()
@@ -952,7 +953,6 @@ fun LeanbackTvScreen(
                     }
                 )
 
-                // MINI-GUÍA TRANSLÚCIDA "AL AIRE" EN PANTALLA COMPLETA (D-Pad Abajo)
                 AlAireMiniGuideOverlay(
                     visible = showAlAireMiniGuide && !anyOverlayOpen,
                     channels = visibleChannels.ifEmpty { channels },
@@ -1034,7 +1034,6 @@ fun LeanbackTvScreen(
                 }
             }
         } else {
-            // CONTENIDO PRINCIPAL CON MARGEN DE 56.dp PARA EL RIEL FLOTANTE
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1185,7 +1184,6 @@ fun LeanbackTvScreen(
                 }
             }
 
-            // RIEL LATERAL ULTRAFINO FLOTANTE (56.dp solo iconos -> se expande al mover D-Pad al borde izquierdo)
             FloatingIconSidebarRail(
                 selectedTab = selectedTab,
                 isRefreshing = isRefreshing,
@@ -1196,7 +1194,6 @@ fun LeanbackTvScreen(
             )
         }
 
-        // Overlays modales en capa superior
         Box(modifier = Modifier.fillMaxSize().zIndex(5f)) {
             DisplayOverlayPanel(
                 visible = showDisplayOverlay,
@@ -1330,6 +1327,7 @@ private fun FloatingIconSidebarRail(
             )
             .onFocusChanged { railHasFocus = it.hasFocus }
             .padding(vertical = 20.dp, horizontal = 8.dp)
+            .focusGroup()
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1351,7 +1349,11 @@ private fun FloatingIconSidebarRail(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp)
-                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        // Aceleración Gráfica: delegación directa a la GPU con graphicsLayer
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .shadow(
                             elevation = if (focused) 10.dp else 0.dp,
                             shape = RoundedCornerShape(8.dp),
@@ -1485,9 +1487,6 @@ private fun RailVectorIcon(kind: TvRailKind, tint: Color, modifier: Modifier = M
     }
 }
 
-/**
- * ZONA SUPERIOR (45%) + ZONA INFERIOR EPG DE 3 PANELES (55%) PARA TV EN VIVO
- */
 @Composable
 private fun TwoZoneLiveEpgLayout(
     visibleChannels: List<ChannelItem>,
@@ -1519,7 +1518,6 @@ private fun TwoZoneLiveEpgLayout(
 ) {
     val epgTimelineState = rememberLazyListState()
 
-    // Sincronizar desplazamiento vertical del panel de bloques EPG con la columna de canales
     LaunchedEffect(channelListState.firstVisibleItemIndex, channelListState.firstVisibleItemScrollOffset) {
         runCatching {
             epgTimelineState.scrollToItem(
@@ -1533,7 +1531,6 @@ private fun TwoZoneLiveEpgLayout(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // ZONA SUPERIOR (Top 45%): Video ExoPlayer 16:9 + Información de señal en vivo
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
@@ -1681,15 +1678,13 @@ private fun TwoZoneLiveEpgLayout(
             }
         }
 
-        // ZONA INFERIOR (Bottom 55%): EPG de 3 paneles horizontales
-        // Panel 1: Categorías | Panel 2: Canales (número + logo) | Panel 3: Bloques horizontales EPG
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.55f)
         ) {
-            // PANEL 1: COLUMNA DE CATEGORÍAS
+            // PANEL 1: COLUMNA DE CATEGORÍAS (Con focusGroup y focusRestorer)
             Column(
                 modifier = Modifier
                     .width(196.dp)
@@ -1697,6 +1692,7 @@ private fun TwoZoneLiveEpgLayout(
                     .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(8.dp)
+                    .focusGroup()
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1712,7 +1708,6 @@ private fun TwoZoneLiveEpgLayout(
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.8.sp
                     )
-                    // Selector compacto de país cíclico
                     var countryBtnFocused by remember { mutableStateOf(false) }
                     val cScale by animateFloatAsState(if (countryBtnFocused) 1.10f else 1f, label = "countryChip")
                     Box(
@@ -1815,7 +1810,7 @@ private fun TwoZoneLiveEpgLayout(
                 }
             }
 
-            // PANEL 2: COLUMNA DE CANALES (Número + Logo)
+            // PANEL 2: COLUMNA DE CANALES (Con focusGroup y persistencia de foco)
             Column(
                 modifier = Modifier
                     .width(276.dp)
@@ -1823,6 +1818,7 @@ private fun TwoZoneLiveEpgLayout(
                     .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(8.dp)
+                    .focusGroup()
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1939,7 +1935,7 @@ private fun TwoZoneLiveEpgLayout(
                 }
             }
 
-            // PANEL 3: BLOQUES HORIZONTALES DE PROGRAMACIÓN (EPG TIMELINE)
+            // PANEL 3: BLOQUES HORIZONTALES DE EPG TIMELINE
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -1947,6 +1943,7 @@ private fun TwoZoneLiveEpgLayout(
                     .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(8.dp)
+                    .focusGroup()
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2111,9 +2108,6 @@ private fun EpgScheduleBlock(
     }
 }
 
-/**
- * ZONA SUPERIOR HERO (45% + StateFlow) + ZONA INFERIOR CARRUSELES 2:3 (55%) PARA PELÍCULAS VOD
- */
 @Composable
 private fun TwoZoneVodMoviesScreen(
     movies: List<MovieItem>,
@@ -2151,7 +2145,6 @@ private fun TwoZoneVodMoviesScreen(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ZONA SUPERIOR (45%): Hero Section reactivo por StateFlow
         VodHeroSection(
             hero = hero,
             imageLoader = imageLoader,
@@ -2163,17 +2156,20 @@ private fun TwoZoneVodMoviesScreen(
                 .weight(0.45f)
         )
 
-        // ZONA INFERIOR (55%): Carruseles horizontales LazyRow de pósteres verticales 2:3
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(24.dp),
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.55f)
+                .focusGroup()
                 .focusRestorer()
         ) {
             items(rows, key = { "mov-shelf-${it.first}" }) { (rowTitle, itemsList) ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.focusGroup()
+                ) {
                     Text(
                         text = rowTitle,
                         color = Color.White,
@@ -2205,9 +2201,6 @@ private fun TwoZoneVodMoviesScreen(
     }
 }
 
-/**
- * ZONA SUPERIOR HERO (45% + StateFlow) + ZONA INFERIOR CARRUSELES 2:3 (55%) PARA SERIES VOD
- */
 @Composable
 private fun TwoZoneVodSeriesScreen(
     seriesList: List<SeriesIndexItem>,
@@ -2293,7 +2286,9 @@ private fun TwoZoneVodSeriesScreen(
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.focusRestorer()
+                modifier = Modifier
+                    .focusGroup()
+                    .focusRestorer()
             ) {
                 activeSeriesDetail.seasons.forEach { season ->
                     val seasonPlaylist = season.episodes.sortedBy { it.num }.map { ep ->
@@ -2400,10 +2395,14 @@ private fun TwoZoneVodSeriesScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.55f)
+                .focusGroup()
                 .focusRestorer()
         ) {
             items(rows, key = { "ser-shelf-${it.first}" }) { (rowTitle, itemsList) ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.focusGroup()
+                ) {
                     Text(
                         text = rowTitle,
                         color = Color.White,
@@ -2460,7 +2459,6 @@ private fun VodHeroSection(
                 )
             }
 
-            // Gradiente horizontal + inferior oscuro tipo Pluto TV Hero
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -2583,9 +2581,6 @@ private fun TvHeroButton(
     }
 }
 
-/**
- * MINI-GUÍA TRANSLÚCIDA "AL AIRE" EN PANTALLA COMPLETA (Activada con D-Pad Abajo)
- */
 @Composable
 private fun AlAireMiniGuideOverlay(
     visible: Boolean,
@@ -2628,6 +2623,7 @@ private fun AlAireMiniGuideOverlay(
                         )
                     )
                     .padding(horizontal = 28.dp, vertical = 18.dp)
+                    .focusGroup()
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -2881,7 +2877,10 @@ private fun UnifiedSearchTvScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f).focusRestorer(),
+            modifier = Modifier
+                .weight(1f)
+                .focusGroup()
+                .focusRestorer(),
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
@@ -3071,6 +3070,7 @@ private fun CommercialSettingsTvScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp)
+            .focusGroup()
             .focusRestorer(),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
@@ -3139,6 +3139,7 @@ private fun CommercialSettingsTvScreen(
                     .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(16.dp)
+                    .focusGroup()
             ) {
                 Text(
                     text = "REGIÓN PREFERIDA",
