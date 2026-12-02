@@ -1694,7 +1694,7 @@ private fun TwoZoneLiveEpgLayout(
                 modifier = Modifier
                     .width(196.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(8.dp)
             ) {
@@ -1820,7 +1820,7 @@ private fun TwoZoneLiveEpgLayout(
                 modifier = Modifier
                     .width(276.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(8.dp)
             ) {
@@ -1944,7 +1944,7 @@ private fun TwoZoneLiveEpgLayout(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(PanelBg)
                     .padding(8.dp)
             ) {
@@ -2324,12 +2324,18 @@ private fun TwoZoneVodSeriesScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (focused) CardActiveBg else CardBg)
+                                .shadow(
+                                    elevation = if (focused) 10.dp else 0.dp,
+                                    shape = RoundedCornerShape(14.dp),
+                                    ambientColor = FocusBorderCyan,
+                                    spotColor = FocusBorderCyan
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (focused) EpgFocusedBg else EpgInactiveBg)
                                 .border(
                                     width = if (focused) 2.5.dp else 0.dp,
                                     color = if (focused) FocusBorderCyan else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 .onFocusChanged { focused = it.isFocused }
                                 .focusable()
@@ -2440,7 +2446,7 @@ private fun VodHeroSection(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF0D1424))
     ) {
         if (hero != null) {
@@ -2828,12 +2834,18 @@ private fun UnifiedSearchTvScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(PanelBg)
+                    .shadow(
+                        elevation = if (fieldFocused) 10.dp else 0.dp,
+                        shape = RoundedCornerShape(14.dp),
+                        ambientColor = FocusBorderCyan,
+                        spotColor = FocusBorderCyan
+                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (fieldFocused) EpgFocusedBg else EpgInactiveBg)
                     .border(
-                        width = if (fieldFocused) 2.5.dp else 1.dp,
-                        color = if (fieldFocused) FocusBorderCyan else Color(0xFF283552),
-                        shape = RoundedCornerShape(10.dp)
+                        width = if (fieldFocused) 2.5.dp else 0.dp,
+                        color = if (fieldFocused) FocusBorderCyan else Color.Transparent,
+                        shape = RoundedCornerShape(14.dp)
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
@@ -3232,7 +3244,7 @@ private fun SettingsActionTile(
 private fun SummaryInfoTile(title: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(PanelBg)
             .padding(14.dp)
     ) {
@@ -3350,7 +3362,7 @@ private fun LeanbackEmptyState(title: String, subtitle: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(PanelBg)
             .padding(24.dp),
         contentAlignment = Alignment.Center
@@ -3389,7 +3401,7 @@ fun ChannelLogoBox(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(sizeDp.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF0D1320))
             .padding(3.dp)
     ) {
