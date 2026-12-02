@@ -55,8 +55,6 @@ data class ChannelItem(
     val stream_type: String = "",
     val yt_channel_id: String = "",
     val backup_urls: List<BackupStreamItem> = emptyList(),
-    val pluto_id: String = "",
-    val pluto_region: String = "",
     val protected_v1: Boolean = false
 ) {
     val effectiveCountry: String
@@ -105,7 +103,6 @@ data class MovieItem(
     val synopsis: String = "",
     val source: String = "Archive.org",
     val res: String = "Auto",
-    val pluto_id: String = "",
     val stream_url: String = "",
     val url: String = ""
 ) {
@@ -140,8 +137,6 @@ data class SeriesIndexItem(
     val source: String = "Archive.org",
     val res: String = "Auto",
     val detail_url: String = "",
-    val pluto_id: String = "",
-    val pluto_region: String = "",
     val episodes: List<EpisodeItem> = emptyList(),
     val seasons: List<SeasonItem> = emptyList()
 ) {
@@ -218,9 +213,6 @@ data class CatalogSnapshot(
     val v1RescuedCount: Int = 0,
     val sourceLabel: String = "Lista curada",
     val curatedCount: Int = 0,
-    val plutoSessionActive: Boolean = false,
-    val plutoRegionCode: String = "",
-    val plutoClientIp: String = "",
     val lastUpdatedEpochSec: Long = 0L
 )
 

@@ -290,7 +290,6 @@ object FavoritesManager {
 
         val chById = channels.associateBy { it.id }
         val chByUrl = channels.associateBy { it.url }
-        val chByPluto = channels.filter { it.pluto_id.isNotBlank() }.associateBy { it.pluto_id }
         val chByNormName = channels.associateBy { normalizeKey(it.name) }
 
         val movById = movies.associateBy { it.id }
@@ -298,7 +297,6 @@ object FavoritesManager {
         val movByNormTitle = movies.associateBy { normalizeKey(it.title) }
 
         val serById = series.associateBy { it.id }
-        val serByPluto = series.filter { it.pluto_id.isNotBlank() }.associateBy { it.pluto_id }
         val serByNormTitle = series.associateBy { normalizeKey(it.title) }
 
         var migratedCount = 0
@@ -307,7 +305,6 @@ object FavoritesManager {
         rawCh.forEach { legacy ->
             val matched = chById[legacy]
                 ?: chByUrl[legacy]
-                ?: chByPluto[legacy.removePrefix("pluto-").substringAfterLast('-')]
                 ?: chByNormName[normalizeKey(legacy)]
             if (matched != null) {
                 if (matched.id != legacy) migratedCount++
@@ -333,7 +330,6 @@ object FavoritesManager {
         val resolvedSer = linkedSetOf<String>()
         rawSer.forEach { legacy ->
             val matched = serById[legacy]
-                ?: serByPluto[legacy.removePrefix("pluto-ser-")]
                 ?: serByNormTitle[normalizeKey(legacy)]
             if (matched != null) {
                 if (matched.id != legacy) migratedCount++

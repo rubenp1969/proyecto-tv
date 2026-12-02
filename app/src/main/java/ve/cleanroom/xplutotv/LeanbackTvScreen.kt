@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
 
 package ve.cleanroom.xplutotv
 
@@ -33,7 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -42,13 +47,18 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
 import coil.ImageLoader
@@ -63,12 +73,14 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val BgObsidian = Color(0xFF080B12)
 private val RailBg = Color(0xFF0F172A)
 private val PanelBg = Color(0xFF111A2E)
 private val CardBg = Color(0xFF17223B)
 private val CardActiveBg = Color(0xFF213052)
+private val FocusBorderCyan = Color(0xFF88D6F2)
 
 private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
 
@@ -86,8 +98,6 @@ fun LeanbackTvScreen(
     isRefreshing: Boolean,
     isLoadingSeriesDetail: Boolean,
     catalogSourceLabel: String,
-    plutoRegionCode: String,
-    plutoClientIp: String,
     hudBandwidthEnabled: Boolean,
     sleepTimerMinutes: Int,
     sleepRemainingMin: Int,
@@ -534,6 +544,9 @@ fun LeanbackTvScreen(
     val latestZap by rememberUpdatedState(onZapRelative)
     val latestIsFullscreen by rememberUpdatedState(isFullscreen)
     val latestIsLive by rememberUpdatedState(isLiveStream)
+    var guidePreviewBounds by remember { mutableStateOf<Rect?>(null) }
+    val density = LocalDensity.current
+    val showGuidePlayerSlot = !isFullscreen && !isLoading && selectedTab == MainTab.LIVE && channels.isNotEmpty() && guidePreviewBounds != null
 
     Box(
         modifier = Modifier
@@ -556,10 +569,51 @@ fun LeanbackTvScreen(
                 }
             }
     ) {
+        // Superficie ExoPlayer única y desacoplada en la raíz: nunca se destruye al navegar el menú o la guía
+        val playerSurfaceModifier = when {
+            isFullscreen -> Modifier
+                .fillMaxSize()
+                .zIndex(1f)
+            showGuidePlayerSlot -> {
+                val b = guidePreviewBounds!!
+                Modifier
+                    .offset { IntOffset(b.left.roundToInt(), b.top.roundToInt()) }
+                    .size(with(density) { b.width.toDp() }, with(density) { b.height.toDp() })
+                    .clip(RoundedCornerShape(12.dp))
+                    .zIndex(2f)
+            }
+            else -> Modifier
+                .offset { IntOffset(-200, -200) }
+                .size(1.dp)
+                .graphicsLayer { alpha = 0f }
+                .zIndex(-1f)
+        }
+        Media3PlayerSurface(
+            exoPlayer = exoPlayer,
+            playbackState = playbackState,
+            streamTitle = activeStreamTitle,
+            streamMeta = activeStreamOrigin,
+            isLive = if (isFullscreen) isLiveStream else true,
+            useNativeController = false,
+            hudBandwidthEnabled = hudBandwidthEnabled,
+            telemetry = telemetry,
+            isAbrSource = activeStreamIsAbr,
+            clockText = clockShort,
+            sleepRemainingMin = sleepRemainingMin,
+            isFullscreen = isFullscreen,
+            isResolvingStream = isResolvingStream,
+            statusNotice = statusNotice,
+            customErrorMessage = customErrorMessage,
+            aspectMode = aspectMode,
+            playerController = playerController,
+            modifier = playerSurfaceModifier
+        )
+
         if (isFullscreen) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .zIndex(2f)
                     .focusRequester(fullscreenFocusRequester)
                     .focusable()
                     .onPreviewKeyEvent { event ->
@@ -684,27 +738,6 @@ fun LeanbackTvScreen(
                         }
                     }
             ) {
-                Media3PlayerSurface(
-                    exoPlayer = exoPlayer,
-                    playbackState = playbackState,
-                    streamTitle = activeStreamTitle,
-                    streamMeta = activeStreamOrigin,
-                    isLive = isLiveStream,
-                    useNativeController = false,
-                    hudBandwidthEnabled = hudBandwidthEnabled,
-                    telemetry = telemetry,
-                    isAbrSource = activeStreamIsAbr,
-                    clockText = clockShort,
-                    sleepRemainingMin = sleepRemainingMin,
-                    isFullscreen = true,
-                    isResolvingStream = isResolvingStream,
-                    statusNotice = statusNotice,
-                    customErrorMessage = customErrorMessage,
-                    aspectMode = aspectMode,
-                    playerController = playerController,
-                    modifier = Modifier.fillMaxSize()
-                )
-
                 val chNumber = activeChannel?.let { ch ->
                     val idx = visibleChannels.indexOfFirst { it.id == ch.id }
                     if (idx >= 0) idx + 1 else null
@@ -1113,7 +1146,8 @@ fun LeanbackTvScreen(
                                         onOpenDisplay = { showDisplayOverlay = true },
                                         onOpenInfoAudio = { showInfoOverlay = true },
                                         onSwitchPreviousChannel = onSwitchPreviousChannel,
-                                        onGoToVod = { onSelectTab(MainTab.MOVIES) }
+                                        onGoToVod = { onSelectTab(MainTab.MOVIES) },
+                                        onPreviewBoundsChanged = { rect -> guidePreviewBounds = rect }
                                     )
                                 }
 
@@ -1162,8 +1196,6 @@ fun LeanbackTvScreen(
                                 MainTab.STATUS -> {
                                     StatusDashboardTvScreen(
                                         catalogSourceLabel = catalogSourceLabel,
-                                        plutoRegionCode = plutoRegionCode,
-                                        plutoClientIp = plutoClientIp,
                                         spanishDateText = spanishDateText,
                                         liveClockText = clockFull,
                                         telemetry = telemetry,
@@ -1191,7 +1223,8 @@ fun LeanbackTvScreen(
         }
 
         // Overlay [🖥️ Display]
-        DisplayOverlayPanel(
+        Box(modifier = Modifier.fillMaxSize().zIndex(3f)) {
+            DisplayOverlayPanel(
             visible = showDisplayOverlay,
             title = activeStreamTitle,
             sourceLabel = activeStreamSource,
@@ -1261,6 +1294,7 @@ fun LeanbackTvScreen(
             },
             onClose = { showCcOverlay = false }
         )
+        }
     }
 }
 
@@ -1288,7 +1322,10 @@ private fun PlutoSidebarRail(
             .padding(horizontal = 10.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.focusRestorer()
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1304,7 +1341,7 @@ private fun PlutoSidebarRail(
                     letterSpacing = 0.8.sp
                 )
                 Text(
-                    text = "v2.5",
+                    text = "v2.6.1",
                     color = MaterialTheme.colorScheme.secondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
@@ -1316,7 +1353,7 @@ private fun PlutoSidebarRail(
             MainTab.entries.forEach { tab ->
                 val active = selectedTab == tab
                 var focused by remember { mutableStateOf(false) }
-                val scale by animateFloatAsState(if (focused) 1.04f else 1f, label = "railScale")
+                val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "railScale")
 
                 val badge = when (tab) {
                     MainTab.FAVORITES -> if (favCount > 0) " ($favCount)" else ""
@@ -1342,8 +1379,8 @@ private fun PlutoSidebarRail(
                             }
                         )
                         .border(
-                            width = if (focused) 2.dp else 0.dp,
-                            color = if (focused) Color.White else Color.Transparent,
+                            width = if (focused) 2.5.dp else 0.dp,
+                            color = if (focused) FocusBorderCyan else Color.Transparent,
                             shape = RoundedCornerShape(9.dp)
                         )
                         .onFocusChanged { focused = it.isFocused }
@@ -1413,8 +1450,11 @@ private fun CombinableCountryCategoryHeader(
                 fontWeight = FontWeight.ExtraBold
             )
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRestorer()
             ) {
                 items(CatalogConstants.COUNTRY_FILTERS, key = { "c-$it" }) { country ->
                     FilterChipItem(
@@ -1448,8 +1488,11 @@ private fun CombinableCountryCategoryHeader(
                 fontWeight = FontWeight.ExtraBold
             )
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRestorer()
             ) {
                 items(categoriesWithCount, key = { "cat-${it.first}" }) { (cat, count) ->
                     FilterChipItem(
@@ -1472,8 +1515,10 @@ private fun FilterChipItem(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "chipScale")
     Box(
         modifier = Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(6.dp))
             .background(
                 when {
@@ -1483,8 +1528,8 @@ private fun FilterChipItem(
                 }
             )
             .border(
-                width = if (focused) 1.5.dp else 0.dp,
-                color = if (focused) Color.White else Color.Transparent,
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
                 shape = RoundedCornerShape(6.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -1544,7 +1589,8 @@ private fun PlutoLiveGuideLayout(
     onOpenDisplay: () -> Unit,
     onOpenInfoAudio: () -> Unit,
     onSwitchPreviousChannel: () -> Unit,
-    onGoToVod: () -> Unit
+    onGoToVod: () -> Unit,
+    onPreviewBoundsChanged: (Rect) -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxSize(),
@@ -1591,7 +1637,8 @@ private fun PlutoLiveGuideLayout(
             } else {
                 LazyColumn(
                     state = channelListState,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.focusRestorer()
                 ) {
                     itemsIndexed(visibleChannels, key = { _, ch -> ch.id }) { idx, channel ->
                         val isPlaying = activeChannel?.id == channel.id
@@ -1601,7 +1648,7 @@ private fun PlutoLiveGuideLayout(
                         val (nowProg, _) = EpgRepository.currentAndUpcoming(chProgs, nowEpochSec)
                         val req = remember(idx) { channelFocusRequesters.getOrPut(idx) { FocusRequester() } }
                         var focused by remember { mutableStateOf(false) }
-                        val scale by animateFloatAsState(if (focused) 1.02f else 1f, label = "chScale")
+                        val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "chScale")
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1617,9 +1664,9 @@ private fun PlutoLiveGuideLayout(
                                     }
                                 )
                                 .border(
-                                    width = if (focused) 2.dp else if (isPlaying) 1.dp else 0.dp,
+                                    width = if (focused) 2.5.dp else if (isPlaying) 1.dp else 0.dp,
                                     color = when {
-                                        focused -> Color(0xFFFFD700)
+                                        focused -> FocusBorderCyan
                                         isPlaying -> MaterialTheme.colorScheme.secondary
                                         else -> Color.Transparent
                                     },
@@ -1744,28 +1791,10 @@ private fun PlutoLiveGuideLayout(
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(12.dp))
                     .border(1.dp, Color(0xFF253047), RoundedCornerShape(12.dp))
-            ) {
-                Media3PlayerSurface(
-                    exoPlayer = playerController.exoPlayer,
-                    playbackState = playbackState,
-                    streamTitle = activeStreamTitle,
-                    streamMeta = activeStreamOrigin,
-                    isLive = true,
-                    useNativeController = false,
-                    hudBandwidthEnabled = hudBandwidthEnabled,
-                    telemetry = telemetry,
-                    isAbrSource = activeStreamIsAbr,
-                    clockText = clockShort,
-                    sleepRemainingMin = sleepRemainingMin,
-                    isFullscreen = false,
-                    isResolvingStream = isResolvingStream,
-                    statusNotice = statusNotice,
-                    customErrorMessage = customErrorMessage,
-                    aspectMode = aspectMode,
-                    playerController = playerController,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+                    .onGloballyPositioned { coords ->
+                        onPreviewBoundsChanged(coords.boundsInRoot())
+                    }
+            )
 
             val isFav = activeChannel != null && activeChannel.id in favoriteChannelIds
             Column(
@@ -1929,7 +1958,7 @@ private fun QuickActionButton(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "qaScale")
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "qaScale")
     val baseMod = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier
 
     Box(
@@ -1946,8 +1975,8 @@ private fun QuickActionButton(
                 }
             )
             .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else if (primary) Color(0xFFFFD700) else Color(0xFF2B3A57),
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) FocusBorderCyan else if (primary) Color(0xFFFFD700) else Color(0xFF2B3A57),
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2104,17 +2133,23 @@ private fun UnifiedSearchTvScreen(
                     )
                 }
                 item(key = "s-epg-row") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.focusRestorer()
+                    ) {
                         items(matchingEpgPrograms, key = { "${it.first.id}-${it.second.start}-${it.second.title}" }) { (ch, prog) ->
                             var focused by remember { mutableStateOf(false) }
+                            val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "epgCardScale")
                             Column(
                                 modifier = Modifier
                                     .width(230.dp)
+                                    .graphicsLayer { scaleX = scale; scaleY = scale }
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (focused) CardActiveBg else CardBg)
                                     .border(
-                                        width = if (focused) 2.dp else 1.dp,
-                                        color = if (focused) Color(0xFFFFD700) else Color(0xFF283552),
+                                        width = if (focused) 2.5.dp else 1.dp,
+                                        color = if (focused) FocusBorderCyan else Color(0xFF283552),
                                         shape = RoundedCornerShape(10.dp)
                                     )
                                     .onFocusChanged { focused = it.isFocused }
@@ -2166,7 +2201,11 @@ private fun UnifiedSearchTvScreen(
                 if (matchingChannels.isEmpty()) {
                     Text("Sin canales coincidentes", color = Color(0xFF78909C), fontSize = 12.sp)
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.focusRestorer()
+                    ) {
                         items(matchingChannels, key = { it.id }) { ch ->
                             val res = resolutionCache[ch.id] ?: ch.res
                             val (nowProg, _) = EpgRepository.currentAndUpcoming(
@@ -2198,7 +2237,11 @@ private fun UnifiedSearchTvScreen(
                 if (matchingMovies.isEmpty()) {
                     Text("Sin películas coincidentes", color = Color(0xFF78909C), fontSize = 12.sp)
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                        modifier = Modifier.focusRestorer()
+                    ) {
                         items(matchingMovies, key = { it.id }) { mov ->
                             val y = if (mov.year > 0) " (${mov.year})" else ""
                             LeanbackPosterCard(
@@ -2227,7 +2270,11 @@ private fun UnifiedSearchTvScreen(
                 if (matchingSeries.isEmpty()) {
                     Text("Sin series coincidentes", color = Color(0xFF78909C), fontSize = 12.sp)
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                        modifier = Modifier.focusRestorer()
+                    ) {
                         items(matchingSeries, key = { it.id }) { ser ->
                             LeanbackPosterCard(
                                 title = ser.title,
@@ -2279,15 +2326,17 @@ private fun RecentsTvScreen(
                     nowEpochSec
                 )
                 var focused by remember { mutableStateOf(false) }
+                val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "recRowScale")
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (focused) CardActiveBg else CardBg)
                         .border(
-                            width = if (focused) 2.dp else 0.dp,
-                            color = if (focused) Color(0xFFFFD700) else Color.Transparent,
+                            width = if (focused) 2.5.dp else 0.dp,
+                            color = if (focused) FocusBorderCyan else Color.Transparent,
                             shape = RoundedCornerShape(10.dp)
                         )
                         .onFocusChanged { focused = it.isFocused }
@@ -2326,8 +2375,6 @@ private fun RecentsTvScreen(
 @Composable
 private fun StatusDashboardTvScreen(
     catalogSourceLabel: String,
-    plutoRegionCode: String,
-    plutoClientIp: String,
     spanishDateText: String,
     liveClockText: String,
     telemetry: PlayerTelemetry,
@@ -2370,7 +2417,7 @@ private fun StatusDashboardTvScreen(
             ) {
                 Column {
                     Text(
-                        text = "📊 ESTADO XPLUTO TV v2.5.0",
+                        text = "📊 ESTADO XPLUTO TV v2.6.1",
                         color = Color(0xFFFFD700),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -2414,9 +2461,9 @@ private fun StatusDashboardTvScreen(
                     modifier = Modifier.weight(1f)
                 )
                 StatusCard(
-                    title = "IP / Región Pluto TV",
-                    value = plutoClientIp.ifBlank { "IP Local TV" },
-                    sub = "País: ${plutoRegionCode.ifBlank { "Auto" }} • Rescate v1: $v1RescuedCount",
+                    title = "Modo FTA / Satelital",
+                    value = "Señales Abiertas",
+                    sub = "Solo FTA y TDT en español • Rescate v1: $v1RescuedCount",
                     modifier = Modifier.weight(1f)
                 )
                 StatusCard(
@@ -2512,14 +2559,16 @@ private fun CompactChannelCard(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "compactChScale")
     Column(
         modifier = Modifier
             .width(192.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) CardActiveBg else CardBg)
             .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color(0xFFFFD700) else Color(0xFF25324B),
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) FocusBorderCyan else Color(0xFF25324B),
                 shape = RoundedCornerShape(10.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2565,7 +2614,7 @@ private fun MagisMoviesLeanback(
     if (movies.isEmpty()) {
         LeanbackEmptyState(
             title = "Sin películas VOD en este filtro ($selectedOrigin)",
-            subtitle = "Cambia el país a TODOS o categoría a Todas para ver Cine Clásico y Pluto TV VOD."
+            subtitle = "Cambia el país a TODOS o categoría a Todas para ver Cine Clásico VOD."
         )
         return
     }
@@ -2593,11 +2642,12 @@ private fun MagisMoviesLeanback(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 165.dp),
             contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .focusRestorer()
         ) {
             items(movies, key = { it.id }) { movie ->
                 val yTag = if (movie.year > 0) " (${movie.year})" else ""
@@ -2724,14 +2774,16 @@ private fun MagisSeriesLeanback(
                     items(seasonPlaylist.size, key = { idx -> "${season.season}-${seasonPlaylist[idx].episode.id}" }) { idx ->
                         val ep = seasonPlaylist[idx].episode
                         var focused by remember { mutableStateOf(false) }
+                        val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "epRowScale")
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (focused) CardActiveBg else CardBg)
                                 .border(
-                                    width = if (focused) 2.dp else 0.dp,
-                                    color = if (focused) Color(0xFFFFD700) else Color.Transparent,
+                                    width = if (focused) 2.5.dp else 0.dp,
+                                    color = if (focused) FocusBorderCyan else Color.Transparent,
                                     shape = RoundedCornerShape(8.dp)
                                 )
                                 .onFocusChanged { focused = it.isFocused }
@@ -2758,7 +2810,7 @@ private fun MagisSeriesLeanback(
     if (seriesList.isEmpty()) {
         LeanbackEmptyState(
             title = "Catálogo VOD de Series vacío en este filtro",
-            subtitle = "Cambia el país a TODOS o presiona Actualizar para cargar Series Archive.org y Pluto TV VOD."
+            subtitle = "Cambia el país a TODOS o presiona Actualizar para cargar Series Archive.org VOD."
         )
         return
     }
@@ -2785,11 +2837,12 @@ private fun MagisSeriesLeanback(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 165.dp),
             contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .focusRestorer()
         ) {
             items(seriesList, key = { it.id }) { series ->
                 val yTag = if (series.year > 0) " (${series.year})" else ""
@@ -2843,7 +2896,11 @@ private fun MagisFavoritesLeanback(
                 )
             }
             item(key = "fav-live-row") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.focusRestorer()
+                ) {
                     items(favChannels, key = { it.id }) { ch ->
                         val res = resolutionCache[ch.id] ?: ch.res
                         val (nowProg, _) = EpgRepository.currentAndUpcoming(
@@ -2873,7 +2930,11 @@ private fun MagisFavoritesLeanback(
                 )
             }
             item(key = "fav-mov-row") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.focusRestorer()
+                ) {
                     items(favMovies, key = { it.id }) { mov ->
                         LeanbackPosterCard(
                             title = mov.title,
@@ -2899,7 +2960,11 @@ private fun MagisFavoritesLeanback(
                 )
             }
             item(key = "fav-ser-row") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.focusRestorer()
+                ) {
                     items(favSeries, key = { it.id }) { ser ->
                         LeanbackPosterCard(
                             title = ser.title,
@@ -3023,7 +3088,7 @@ private fun LeanbackPosterCard(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "posterScale")
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "posterScale")
     val sizeMod = if (fillGridWidth) Modifier.fillMaxWidth() else Modifier.width(165.dp)
 
     Column(
@@ -3032,8 +3097,8 @@ private fun LeanbackPosterCard(
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) CardActiveBg else CardBg)
             .border(
-                width = if (focused) 2.5.dp else 0.dp,
-                color = if (focused) Color(0xFFFFD700) else Color.Transparent,
+                width = 2.5.dp,
+                color = if (focused) FocusBorderCyan else Color.Transparent,
                 shape = RoundedCornerShape(10.dp)
             )
             .onFocusChanged {
@@ -3072,7 +3137,7 @@ private fun LeanbackPosterCard(
             color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = if (focused) 1 else 2,
+            maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = if (focused) {
                 Modifier

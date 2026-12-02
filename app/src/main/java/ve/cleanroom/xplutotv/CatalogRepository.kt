@@ -70,14 +70,6 @@ object CatalogRepository {
                 )
             }
 
-            val plutoDeferred = async {
-                PlutoDynamicResolver.fetchDynamicCatalog(
-                    httpClient = httpClient,
-                    jsonParser = jsonParser,
-                    forceRefresh = forceRefresh
-                )
-            }
-
             val remoteEpgDeferred = async {
                 EpgRepository.fetchRemoteEpg(httpClient, jsonParser, forceRefresh)
             }
@@ -114,33 +106,18 @@ object CatalogRepository {
             val remoteMovies = remoteMoviesDeferred.await()
             val remoteSeries = remoteSeriesDeferred.await()
             val remoteEpg = remoteEpgDeferred.await()
-            val plutoBundle = plutoDeferred.await()
 
             val baseChannels = if (remoteChannels.isNotEmpty()) remoteChannels else fallback.channels
             val archiveMovies = if (remoteMovies.isNotEmpty()) remoteMovies else fallback.movies
             val archiveSeries = if (remoteSeries.isNotEmpty()) remoteSeries else fallback.series
             val baseEpg = if (remoteEpg.isNotEmpty()) remoteEpg else fallback.epgByChannel
 
-            val mergedChannels = mergeLiveChannels(
-                baseChannels = baseChannels,
-                plutoLive = plutoBundle.liveChannels,
-                liveUrlsByPlutoId = plutoBundle.liveUrlsByPlutoId
-            )
+            val mergedChannels = sanitizeFtaChannels(baseChannels)
+            val mergedMovies = mergeMovies(archiveMovies)
+            val mergedSeries = mergeSeries(archiveSeries)
 
-            val mergedMovies = mergeMovies(
-                archiveMovies = archiveMovies,
-                plutoMovies = plutoBundle.vodMovies
-            )
-
-            val mergedSeries = mergeSeries(
-                archiveSeries = archiveSeries,
-                plutoSeries = plutoBundle.vodSeries
-            )
-
-            val mergedEpg = EpgRepository.mergeEpgMaps(baseEpg, plutoBundle.liveEpgByChannelId)
             val coveredCount = mergedChannels.count { ch ->
-                !mergedEpg[ch.id].isNullOrEmpty() ||
-                    (ch.pluto_id.isNotBlank() && !mergedEpg["pluto-live-${ch.pluto_id}"].isNullOrEmpty())
+                !baseEpg[ch.id].isNullOrEmpty()
             }
             val coveragePct = if (mergedChannels.isNotEmpty()) {
                 (coveredCount * 100.0) / mergedChannels.size.toDouble()
@@ -148,23 +125,18 @@ object CatalogRepository {
                 manifest?.epg_coverage_pct ?: fallback.manifest?.epg_coverage_pct ?: 0.0
             }
 
-            val plutoActive = plutoBundle.session != null
-            val regionSuffix = plutoBundle.session?.countryCode?.takeIf { it.isNotBlank() }?.let { " • Pluto IP:$it" }.orEmpty()
             val originType = if (remoteChannels.isNotEmpty()) "GitHub Raw" else "Assets locales"
-            val sourceLabel = "$originType (${mergedChannels.size} TV, ${mergedMovies.size} Cine, ${mergedSeries.size} Series)$regionSuffix"
+            val sourceLabel = "$originType (${mergedChannels.size} TV FTA/Sat, ${mergedMovies.size} Cine, ${mergedSeries.size} Series)"
 
             CatalogSnapshot(
                 channels = mergedChannels,
                 movies = mergedMovies,
                 series = mergedSeries,
-                epgByChannel = mergedEpg,
+                epgByChannel = baseEpg,
                 epgCoveragePct = coveragePct,
                 v1RescuedCount = manifest?.v1_rescued_count ?: fallback.manifest?.v1_rescued_count ?: 0,
                 sourceLabel = sourceLabel,
                 curatedCount = mergedChannels.size,
-                plutoSessionActive = plutoActive,
-                plutoRegionCode = plutoBundle.session?.countryCode.orEmpty(),
-                plutoClientIp = plutoBundle.session?.clientIp.orEmpty(),
                 lastUpdatedEpochSec = manifest?.updated ?: (System.currentTimeMillis() / 1000L)
             )
         }
@@ -187,13 +159,6 @@ object CatalogRepository {
             )
         }
 
-        if (seriesItem.pluto_id.isNotBlank() || seriesItem.id.startsWith("pluto-ser-")) {
-            val dynamic = PlutoDynamicResolver.fetchSeriesDetail(httpClient, jsonParser, seriesItem)
-            if (dynamic != null && dynamic.seasons.isNotEmpty()) {
-                return@withContext dynamic
-            }
-        }
-
         if (seriesItem.detail_url.isBlank()) return@withContext null
         val resolvedUrl = if (seriesItem.detail_url.startsWith("http")) {
             seriesItem.detail_url
@@ -203,55 +168,23 @@ object CatalogRepository {
         fetchJsonOrNull<SeriesDetailResponse>(httpClient, jsonParser, resolvedUrl)
     }
 
-    private fun mergeLiveChannels(
-        baseChannels: List<ChannelItem>,
-        plutoLive: List<ChannelItem>,
-        liveUrlsByPlutoId: Map<String, String>
-    ): List<ChannelItem> {
+    private fun sanitizeFtaChannels(baseChannels: List<ChannelItem>): List<ChannelItem> {
         val result = mutableListOf<ChannelItem>()
         val seenIds = mutableSetOf<String>()
-        val seenPlutoIds = mutableSetOf<String>()
         val seenUrls = mutableSetOf<String>()
 
-        fun upgradeBackupList(backups: List<BackupStreamItem>): List<BackupStreamItem> {
-            if (backups.isEmpty() || liveUrlsByPlutoId.isEmpty()) return backups
-            return backups.map { backup ->
-                val matchPid = PLUTO_BACKUP_PID_REGEX
-                    .find(backup.url)?.groupValues?.getOrNull(1)
-                val upgraded = if (matchPid != null) liveUrlsByPlutoId[matchPid] else null
-                if (!upgraded.isNullOrBlank()) backup.copy(url = upgraded) else backup
-            }
-        }
-
-        // Preservar canales curados primero para mantener backup_urls, belt, stream_type y resolución
         baseChannels.forEach { ch ->
-            val pid = ch.pluto_id
-            val upgradedPrimary = if (pid.isNotBlank() && ch.effectiveSource == "Pluto") {
-                liveUrlsByPlutoId[pid] ?: ch.url
-            } else {
-                ch.url
-            }
-            val upgradedBackups = upgradeBackupList(ch.backup_urls)
-            if (seenIds.add(ch.id) && seenUrls.add(upgradedPrimary)) {
-                if (pid.isNotBlank()) seenPlutoIds.add(pid)
-                result.add(
-                    if (upgradedPrimary != ch.url || upgradedBackups != ch.backup_urls) {
-                        ch.copy(url = upgradedPrimary, backup_urls = upgradedBackups)
-                    } else {
-                        ch
-                    }
-                )
-            }
-        }
-
-        plutoLive.forEach { ch ->
-            val pid = ch.pluto_id
-            if (pid.isNotBlank() && pid in seenPlutoIds) {
+            val src = ch.effectiveSource
+            val urlLow = ch.url.lowercase()
+            if (src !in ALLOWED_FTA_SOURCES || "pluto" in urlLow || "jmp2.uk/plu-" in urlLow) {
                 return@forEach
             }
+            val cleanBackups = ch.backup_urls.filter { b ->
+                val bUrlLow = b.url.lowercase()
+                b.source in ALLOWED_FTA_SOURCES && "pluto" !in bUrlLow && "jmp2.uk/plu-" !in bUrlLow
+            }
             if (seenIds.add(ch.id) && seenUrls.add(ch.url)) {
-                if (pid.isNotBlank()) seenPlutoIds.add(pid)
-                result.add(ch)
+                result.add(if (cleanBackups != ch.backup_urls) ch.copy(backup_urls = cleanBackups) else ch)
             }
         }
         return result
@@ -289,9 +222,8 @@ object CatalogRepository {
             val movNorm = normalizeForVodMatch(mov.title)
             val movCore = cleanVodCoreTitle(mov.title)
             val score = isStrongMatch(movNorm, movCore)
-            val bonus = if (mov.source.contains("Pluto", ignoreCase = true)) 5 else 0
-            if (score > 0 && score + bonus > bestScore) {
-                bestScore = score + bonus
+            if (score > bestScore) {
+                bestScore = score
                 bestMatch = VodRestartMatch(
                     displayTitle = mov.title,
                     synopsis = mov.synopsis,
@@ -306,8 +238,7 @@ object CatalogRepository {
             val serNorm = normalizeForVodMatch(ser.title)
             val serCore = cleanVodCoreTitle(ser.title)
             val score = isStrongMatch(serNorm, serCore)
-            val bonus = if (ser.source.contains("Pluto", ignoreCase = true)) 5 else 0
-            if (score > 0 && score + bonus > bestScore) {
+            if (score > bestScore) {
                 val allEps = ser.effectiveSeasons.flatMap { it.episodes }
                 val subHint = normalizeForVodMatch(rawTitle.substringAfter(':', "").ifBlank { epgProgram?.desc.orEmpty() })
                 val matchedEp = if (subHint.length >= 4) {
@@ -317,7 +248,7 @@ object CatalogRepository {
                     }
                 } else null
                 val chosenEp = matchedEp ?: allEps.firstOrNull()
-                bestScore = score + bonus
+                bestScore = score
                 bestMatch = VodRestartMatch(
                     displayTitle = if (chosenEp != null) "${ser.title} • ${chosenEp.title}" else ser.title,
                     synopsis = ser.synopsis,
@@ -336,7 +267,7 @@ object CatalogRepository {
         "deportes", "musica", "infantil", "sin informacion", "telenovela", "serie"
     )
 
-    private val PLUTO_BACKUP_PID_REGEX = Regex("""plu-([a-f0-9]{20,})\.m3u8""", RegexOption.IGNORE_CASE)
+    private val ALLOWED_FTA_SOURCES = setOf("FTA", "TDT")
     private val VOD_TITLE_STRIP_PARENS = Regex("""\((?:19\d{2}|20\d{2}|audio\s+latino|castellano|espa[ñn]ol|dvd|bluray)[^)]*\)""", RegexOption.IGNORE_CASE)
     private val VOD_TITLE_STRIP_SEASON = Regex("""(?i)\b(?:temporada|season|tp)\s*\d+.*$""")
     private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
@@ -369,31 +300,19 @@ object CatalogRepository {
         return beforeOk && afterOk
     }
 
-    private fun mergeMovies(
-        archiveMovies: List<MovieItem>,
-        plutoMovies: List<MovieItem>
-    ): List<MovieItem> {
+    private fun mergeMovies(archiveMovies: List<MovieItem>): List<MovieItem> {
         val result = mutableListOf<MovieItem>()
         val seenIds = mutableSetOf<String>()
         archiveMovies.forEach { m ->
             if (seenIds.add(m.id)) result.add(m)
         }
-        plutoMovies.forEach { m ->
-            if (seenIds.add(m.id)) result.add(m)
-        }
         return result
     }
 
-    private fun mergeSeries(
-        archiveSeries: List<SeriesIndexItem>,
-        plutoSeries: List<SeriesIndexItem>
-    ): List<SeriesIndexItem> {
+    private fun mergeSeries(archiveSeries: List<SeriesIndexItem>): List<SeriesIndexItem> {
         val result = mutableListOf<SeriesIndexItem>()
         val seenIds = mutableSetOf<String>()
         archiveSeries.forEach { s ->
-            if (seenIds.add(s.id)) result.add(s)
-        }
-        plutoSeries.forEach { s ->
             if (seenIds.add(s.id)) result.add(s)
         }
         return result

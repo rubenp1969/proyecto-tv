@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Motor de Ingestión Multi-Fuente v2.2 Oficial (XPluto TV)
+Motor de Ingestión FTA & Satelital v2.6 (Sin dependencias Pluto TV / FAST)
 - Auditoría y Rescate de canales v1.0 desde historial Git (timeout 4.5s + 2 reintentos, prioridad protegida).
-- Fuentes FAST y abiertas en español (Pluto, Samsung, Plex, DistroTV, Roku, Xumo, Runtime/Canela/Rakuten, Free-TV, TDTChannels, 21 países iptv-org + spa.m3u).
-- Etiquetado de cinturón satelital (Hispasat/Astra, Tupac Katari, ARSAT, Eutelsat, Galaxy 19) o plataforma FAST.
+- Fuentes abiertas y satelitales en español: TDTChannels, Free-TV/IPTV y 21 países iptv-org + spa.m3u.
+- Etiquetado de cinturón satelital (Hispasat/Astra, Tupac Katari, ARSAT, Eutelsat, Galaxy 19).
 - Deduplicación inteligente por canal ordenando streams vivos (2160p>1080p>720p>576p>480p>360p>Auto, ABR y HTTPS) con hasta 3 backup_urls.
-- 12 canales oficiales YouTube Live en español (stream_type="youtube_live", yt_channel_id) preservados sin descarte en Cloud Shell.
-- Motor EPG XMLTV + TDTChannels JSON (-2h a +24h, compacto < 2 MB) en dist/epg_es.json.
+- Motor EPG TDTChannels XML/JSON (-2h a +24h, compacto < 2 MB) en dist/epg_es.json.
 - VOD Clásico & Retro (Star Trek / Viaje a las Estrellas, El Fugitivo, Los Invasores, Westerns, Cine de Oro, Comiquitas) desde Archive.org.
 """
 
@@ -107,57 +106,11 @@ YOUTUBE_LIVE_CHANNELS = [
     {"name": "A24", "yt_channel_id": "UCR9120YBAqMfntqgRTKmkjQ", "country": "Argentina", "country_code": "AR", "cat": "Noticias"},
 ]
 
-PLUTO_REGIONS = {
-    "es": {"ip": "81.33.0.1", "country": "España", "mixed_lang": False},
-    "mx": {"ip": "187.188.0.1", "country": "México", "mixed_lang": False},
-    "ar": {"ip": "181.46.0.1", "country": "Argentina", "mixed_lang": False},
-    "cl": {"ip": "190.160.0.1", "country": "Chile", "mixed_lang": False},
-    "us": {"ip": "66.249.64.1", "country": "EE.UU. Latino", "mixed_lang": True},
-    "ca": {"ip": "99.224.0.1", "country": "Otros", "mixed_lang": True},
-}
-
 M3U_SOURCES = [
     {"source": "FTA", "country": "Venezuela", "mixed_lang": False, "url": "https://iptv-org.github.io/iptv/countries/ve.m3u"},
     {"source": "TDT", "country": "España", "mixed_lang": False, "url": "https://www.tdtchannels.com/lists/tv.m3u8"},
 
-    # Pluto TV FAST
-    {"source": "Pluto", "country": "España", "mixed_lang": False, "url": "https://i.mjh.nz/PlutoTV/es.m3u8"},
-    {"source": "Pluto", "country": "México", "mixed_lang": False, "url": "https://i.mjh.nz/PlutoTV/mx.m3u8"},
-    {"source": "Pluto", "country": "Argentina", "mixed_lang": False, "url": "https://i.mjh.nz/PlutoTV/ar.m3u8"},
-    {"source": "Pluto", "country": "Chile", "mixed_lang": False, "url": "https://i.mjh.nz/PlutoTV/cl.m3u8"},
-    {"source": "Pluto", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://i.mjh.nz/PlutoTV/us.m3u8"},
-    {"source": "Pluto", "country": "Otros", "mixed_lang": True, "url": "https://i.mjh.nz/PlutoTV/ca.m3u8"},
-    {"source": "Pluto", "country": "España", "mixed_lang": False, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_es.m3u"},
-    {"source": "Pluto", "country": "México", "mixed_lang": False, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_mx.m3u"},
-    {"source": "Pluto", "country": "Argentina", "mixed_lang": False, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_ar.m3u"},
-    {"source": "Pluto", "country": "Chile", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_cl.m3u"},
-    {"source": "Pluto", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_us.m3u"},
-    {"source": "Pluto", "country": "Otros", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_ca.m3u"},
-
-    # Samsung TV Plus
-    {"source": "Samsung", "country": "España", "mixed_lang": False, "url": "https://i.mjh.nz/SamsungTVPlus/es.m3u8"},
-    {"source": "Samsung", "country": "México", "mixed_lang": False, "url": "https://i.mjh.nz/SamsungTVPlus/mx.m3u8"},
-    {"source": "Samsung", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://i.mjh.nz/SamsungTVPlus/us.m3u8"},
-    {"source": "Samsung", "country": "Otros", "mixed_lang": True, "url": "https://i.mjh.nz/SamsungTVPlus/ca.m3u8"},
-    {"source": "Samsung", "country": "España", "mixed_lang": False, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_es.m3u"},
-    {"source": "Samsung", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_us.m3u"},
-    {"source": "Samsung", "country": "Otros", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_ca.m3u"},
-
-    # Plex Live
-    {"source": "Plex", "country": "España", "mixed_lang": True, "url": "https://i.mjh.nz/Plex/es.m3u8"},
-    {"source": "Plex", "country": "México", "mixed_lang": True, "url": "https://i.mjh.nz/Plex/mx.m3u8"},
-    {"source": "Plex", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://i.mjh.nz/Plex/us.m3u8"},
-    {"source": "Plex", "country": "España", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_es.m3u"},
-    {"source": "Plex", "country": "México", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_mx.m3u"},
-    {"source": "Plex", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u"},
-
-    # DistroTV, Roku, Xumo, Runtime/Canela/Rakuten abiertos
-    {"source": "DistroTV", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://www.apsattv.com/distro.m3u"},
-    {"source": "Roku", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/roku_all.m3u"},
-    {"source": "Xumo", "country": "EE.UU. Latino", "mixed_lang": True, "url": "https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_playlist.m3u"},
-    {"source": "Runtime", "country": "Otros", "mixed_lang": True, "url": "https://www.apsattv.com/lg.m3u"},
-
-    # Free-TV/IPTV + iptv-org
+    # Free-TV/IPTV + iptv-org (solo señales abiertas FTA y satelitales libres en español)
     {"source": "FTA", "country": "Otros", "mixed_lang": False, "free_tv_filter": True, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"},
     {"source": "FTA", "country": "México", "mixed_lang": False, "url": "https://iptv-org.github.io/iptv/countries/mx.m3u"},
     {"source": "FTA", "country": "Argentina", "mixed_lang": False, "url": "https://iptv-org.github.io/iptv/countries/ar.m3u"},
@@ -191,20 +144,7 @@ M3U_SOURCES = [
     {"source": "FTA", "country": "Otros", "mixed_lang": True, "url": "https://iptv-org.github.io/iptv/categories/sports.m3u"},
 ]
 
-SAMSUNG_CHANNELS_JSON_URL = "https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/.channels.json.gz"
-
 EPG_XMLTV_URLS = [
-    ("Pluto ES", "https://i.mjh.nz/PlutoTV/es.xml.gz"),
-    ("Pluto MX", "https://i.mjh.nz/PlutoTV/mx.xml.gz"),
-    ("Pluto AR", "https://i.mjh.nz/PlutoTV/ar.xml.gz"),
-    ("Pluto CL", "https://i.mjh.nz/PlutoTV/cl.xml.gz"),
-    ("Pluto US", "https://i.mjh.nz/PlutoTV/us.xml.gz"),
-    ("Samsung ES", "https://i.mjh.nz/SamsungTVPlus/es.xml.gz"),
-    ("Samsung MX", "https://i.mjh.nz/SamsungTVPlus/mx.xml.gz"),
-    ("Samsung US", "https://i.mjh.nz/SamsungTVPlus/us.xml.gz"),
-    ("Plex ES", "https://i.mjh.nz/Plex/es.xml.gz"),
-    ("Plex MX", "https://i.mjh.nz/Plex/mx.xml.gz"),
-    ("Plex US", "https://i.mjh.nz/Plex/us.xml.gz"),
     ("TDT XML", "https://www.tdtchannels.com/epg/TV.xml.gz"),
 ]
 TDT_EPG_JSON_URL = "https://www.tdtchannels.com/epg/TV.json"
@@ -243,9 +183,7 @@ CATEGORY_RULES = [
     ("Cine Clásico", [
         "cine clásico", "cine clasico", "cine de oro", "golden age", "western",
         "film noir", "años 60", "años 70", "años 80", "cinevault",
-        "runtime clásico", "runtime clasico", "canela.tv clásicos", "canela clasicos",
-        "pluto tv cine clásico", "pluto tv cine clasico", "cine antiguo",
-        "películas del oeste", "peliculas del oeste", "xtrema cine clasico",
+        "cine antiguo", "películas del oeste", "peliculas del oeste",
         "cine retro", "clásico", "clasico", "vintage", "grjngo",
     ]),
     ("Cine", [
@@ -434,18 +372,7 @@ def clean_channel_name(raw_name, strip_res=True):
     return name
 
 
-FAST_BELT_LABELS = {
-    "Pluto": "Pluto TV",
-    "Samsung": "Samsung TV Plus",
-    "Plex": "Plex",
-    "DistroTV": "DistroTV",
-    "Roku": "Roku",
-    "Xumo": "Xumo",
-    "Runtime": "Runtime",
-    "Canela": "Canela",
-    "Rakuten": "Rakuten",
-    "YouTube Live": "YouTube Live",
-}
+FAST_BELT_LABELS = {}
 
 
 def infer_country_code(raw_name="", group="", tvg_id="", tvg_country="", url=""):
@@ -521,39 +448,30 @@ def infer_belt(source, country, country_code="", raw_name="", tvg_id="", url="")
 
 def infer_source(default_source, name, url=""):
     low_url = (url or "").lower()
-    low_name = (name or "").lower()
-    if "youtube.com/" in low_url or default_source == "YouTube Live":
-        return "YouTube Live"
-    if "jmp2.uk/stvp-" in low_url or "tvpnlogo" in low_url or "samsung" in low_url:
-        return "Samsung"
-    if "jmp2.uk/plu-" in low_url or "pluto.tv" in low_url or "service-channels.clusters.pluto.tv" in low_url:
-        return "Pluto"
-    if "plex.tv" in low_url or default_source == "Plex":
-        return "Plex"
-    if "jmp2.uk/rok-" in low_url or default_source == "Roku":
-        return "Roku"
-    if "xumo" in low_url or default_source == "Xumo":
-        return "Xumo"
-    if "distro" in low_url or default_source == "DistroTV":
-        return "DistroTV"
-    if "canela" in low_url or "canela" in low_name:
-        return "Canela"
-    if "rakuten" in low_url or "rakuten" in low_name:
-        return "Rakuten"
-    if "runtime" in low_url or "runtime" in low_name or default_source == "Runtime":
-        return "Runtime"
-    if "pluto tv" in low_name or "pluto.tv" in low_name:
-        return "Pluto"
-    if "samsung" in low_name:
-        return "Samsung"
     if default_source == "TDT" or "tdtchannels" in low_url:
         return "TDT"
-    return default_source if default_source in ("Pluto", "Samsung", "Plex", "DistroTV", "Roku", "Xumo", "Runtime", "Canela", "Rakuten", "TDT", "FTA", "YouTube Live") else "FTA"
+    return "FTA"
+
+
+def is_fta_or_tdt_url(url):
+    low = (url or "").lower()
+    blocked = (
+        "pluto.tv", "jmp2.uk/plu-", "jmp2.uk/stvp-", "jmp2.uk/rok-",
+        "plex.tv", "xumo", "distro", "rakuten", "canela", "runtime",
+        "youtube.com/", "youtu.be/",
+    )
+    return not any(tok in low for tok in blocked)
 
 
 def is_spanish_candidate(name, group="", tvg_id="", tvg_lang="", tvg_country="", mixed_lang=False, free_tv_filter=False, country="Otros", url=""):
     name_low = name.lower().strip()
     if not name_low:
+        return False
+
+    if not is_fta_or_tdt_url(url):
+        return False
+
+    if re.search(r"\bEN\b", name) or re.search(r"\b(?:English|Inglés|Ingles)\b", name, re.IGNORECASE):
         return False
 
     if free_tv_filter:
@@ -644,132 +562,9 @@ def parse_extinf_line(line):
     return raw_title.strip(), attrs
 
 
-def extract_pluto_live():
-    channels = []
-    seen_pluto_ids = set()
-
-    for reg, cfg in PLUTO_REGIONS.items():
-        print(f"  -> Pluto TV API ({reg}) -> {cfg['country']}...")
-        cid = str(uuid.uuid4())
-        boot_url = (
-            f"https://boot.pluto.tv/v4/start?appName=web&appVersion=8.0.0"
-            f"&deviceVersion=120.0.0&deviceModel=web&deviceMake=chrome&deviceType=web"
-            f"&clientID={cid}&clientModelNumber=1.0.0&serverSideAds=false"
-            f"&constraints=&drmCapabilities=widevine%3AL3"
-        )
-        boot_raw = fetch_url(boot_url, extra_headers={"X-Forwarded-For": cfg["ip"]}, timeout=8)
-        if not boot_raw:
-            continue
-        try:
-            bdata = json.loads(boot_raw)
-            token = bdata.get("sessionToken", "")
-            ch_server = bdata.get("servers", {}).get("channels", "https://service-channels.clusters.pluto.tv")
-            if not token:
-                continue
-            headers = {"Authorization": f"Bearer {token}", "X-Forwarded-For": cfg["ip"]}
-
-            cat_names = {}
-            cat_raw = fetch_url(f"{ch_server}/v2/guide/categories?offset=0&limit=100", headers, timeout=8)
-            if cat_raw:
-                for c in json.loads(cat_raw).get("data", []):
-                    cid_key = c.get("id") or c.get("_id")
-                    if cid_key:
-                        cat_names[cid_key] = c.get("name", "")
-
-            ch_raw = fetch_url(f"{ch_server}/v2/guide/channels?offset=0&limit=500", headers, timeout=10)
-            if not ch_raw:
-                continue
-
-            for ch in json.loads(ch_raw).get("data", []):
-                ch_id = ch.get("id") or ch.get("_id")
-                name = clean_channel_name(ch.get("name", ""))
-                if not ch_id or not name or ch_id in seen_pluto_ids:
-                    continue
-
-                raw_cat = ch.get("category", "")
-                if not raw_cat:
-                    cat_ids = ch.get("categoryIDs") or []
-                    raw_cat = " ".join(cat_names.get(cid_k, "") for cid_k in cat_ids)
-
-                if not is_spanish_candidate(name, raw_cat, mixed_lang=cfg["mixed_lang"], country=cfg["country"]):
-                    continue
-
-                seen_pluto_ids.add(ch_id)
-                logo = next(
-                    (i.get("url", "") for i in ch.get("images", []) if "colorlogo" in i.get("type", "").lower() or "logo" in i.get("type", "").lower()),
-                    "",
-                )
-                country = cfg["country"]
-                channels.append({
-                    "id": make_stable_channel_id(name, country, ch_id),
-                    "tvg_id": ch_id,
-                    "name": name,
-                    "cat": normalize_category(raw_cat, name),
-                    "country": country,
-                    "country_code": reg.upper(),
-                    "origin": country,
-                    "logo": logo,
-                    "url": f"https://jmp2.uk/plu-{ch_id}.m3u8",
-                    "source": "Pluto",
-                    "provider": "Pluto",
-                    "belt": "Pluto TV",
-                    "pluto_id": ch_id,
-                    "pluto_region": reg,
-                })
-        except Exception:
-            continue
-    return channels
-
-
-def extract_samsung_tv_plus():
-    channels = []
-    raw_bytes = fetch_url(SAMSUNG_CHANNELS_JSON_URL, timeout=12, binary=True)
-    if not raw_bytes:
-        return channels
-    try:
-        data = json.loads(raw_bytes.decode("utf-8", errors="replace"))
-    except Exception:
-        return channels
-
-    regions = data.get("regions", {})
-    for reg_code, country, mixed_lang in (("es", "España", False), ("mx", "México", False), ("us", "EE.UU. Latino", True), ("ca", "Otros", True)):
-        reg_chs = regions.get(reg_code, {}).get("channels", {})
-        if not reg_chs:
-            continue
-        print(f"  -> Samsung TV Plus ({reg_code}): {len(reg_chs)} candidatos...")
-        for ch_id, meta in reg_chs.items():
-            if meta.get("license_url"):
-                continue
-            name = clean_channel_name(meta.get("name", ""))
-            group = str(meta.get("group", ""))
-            if not name:
-                continue
-            url = f"https://jmp2.uk/stvp-{ch_id}"
-            if not is_spanish_candidate(name, group, mixed_lang=mixed_lang, country=country, url=url):
-                continue
-
-            source = infer_source("Samsung", name, url)
-            channels.append({
-                "id": make_stable_channel_id(name, country, ch_id),
-                "tvg_id": ch_id,
-                "name": name,
-                "cat": normalize_category(group, name),
-                "country": country,
-                "country_code": reg_code.upper(),
-                "origin": country,
-                "logo": str(meta.get("logo", "")).strip(),
-                "url": url,
-                "source": source,
-                "provider": source,
-                "belt": infer_belt(source, country, reg_code.upper(), name, ch_id, url),
-            })
-    return channels
-
-
 def parse_m3u_sources():
     channels = []
     seen_urls = set()
-    seen_pluto_ids = set()
 
     for src in M3U_SOURCES:
         print(f"  -> Descargando {src['source']} ({src['country']}): {src['url'].rsplit('/', 1)[-1]}...")
@@ -803,11 +598,7 @@ def parse_m3u_sources():
                 else:
                     cur = None
             elif not line.startswith("#"):
-                if cur and (
-                    ".m3u8" in line.lower()
-                    or "jmp2.uk/" in line.lower()
-                    or "epg.provider.plex.tv/" in line.lower()
-                ) and line not in seen_urls:
+                if cur and ".m3u8" in line.lower() and line not in seen_urls:
                     country_code = infer_country_code(
                         cur["raw_title"],
                         cur["group"],
@@ -837,22 +628,9 @@ def parse_m3u_sources():
                         cur = None
                         continue
 
-                    pluto_id = ""
-                    m_plu = re.search(r"jmp2\.uk/plu-([a-f0-9]{20,})\.m3u8", line, re.IGNORECASE)
-                    if m_plu:
-                        pluto_id = m_plu.group(1)
-                    elif cur["channel_id"] and src["source"] == "Pluto":
-                        pluto_id = cur["channel_id"]
-
-                    if pluto_id and pluto_id in seen_pluto_ids:
-                        cur = None
-                        continue
-                    if pluto_id:
-                        seen_pluto_ids.add(pluto_id)
-
                     seen_urls.add(line)
                     source = infer_source(src["source"], cur["name"], line)
-                    tvg_id = cur["tvg_id"] or cur["channel_id"] or pluto_id
+                    tvg_id = cur["tvg_id"] or cur["channel_id"]
                     entry = {
                         "id": make_stable_channel_id(cur["name"], country, tvg_id),
                         "tvg_id": tvg_id,
@@ -867,8 +645,6 @@ def parse_m3u_sources():
                         "provider": source,
                         "belt": infer_belt(source, country, country_code, cur["raw_title"], tvg_id, line),
                     }
-                    if pluto_id:
-                        entry["pluto_id"] = pluto_id
                     channels.append(entry)
                 cur = None
     return channels
@@ -914,8 +690,8 @@ def prepare_v1_missing_candidates(v1_raw_channels, existing_channels):
         url = (ch.get("url") or "").strip()
         if not url or url in existing_urls or url in seen_urls:
             continue
-        if "workers.dev" in url:
-            continue  # URL placeholder muerta de v1.0 sin worker desplegado
+        if "workers.dev" in url or not is_fta_or_tdt_url(url):
+            continue  # URL placeholder muerta o plataforma FAST comercial
 
         raw_name = ch.get("name", "")
         name = clean_channel_name(raw_name)
@@ -923,6 +699,8 @@ def prepare_v1_missing_candidates(v1_raw_channels, existing_channels):
             continue
 
         # Evitar canales claramente ingleses/extranjeros de listas globales
+        if re.search(r"\bEN\b", name) or re.search(r"\b(?:English|Inglés|Ingles)\b", name, re.IGNORECASE):
+            continue
         if NON_SPANISH_TAG_RE.search(raw_name) and not POSITIVE_SPANISH_RE.search(name):
             continue
         if "(united states)" in raw_name.lower() and not POSITIVE_SPANISH_RE.search(name):
@@ -1188,10 +966,6 @@ def validate_and_clean_channels(channels, timeout_sec=VALIDATION_TIMEOUT_SEC, re
             "url": ch["url"],
             "backup_urls": [],
         }
-        if ch.get("pluto_id"):
-            cleaned["pluto_id"] = ch["pluto_id"]
-        if ch.get("pluto_region"):
-            cleaned["pluto_region"] = ch["pluto_region"]
         if ch.get("protected_v1"):
             cleaned["protected_v1"] = True
 
@@ -1295,8 +1069,7 @@ def deduplicate_channels_with_backups(clean_channels, stream_meta, valid_logos):
         target_id = ch["id"]
         if ch["country"] == "Otros" and len(specific_countries_by_slug.get(sl, set())) == 1:
             only_country = next(iter(specific_countries_by_slug[sl]))
-            if ch["source"] not in ("Pluto", "Samsung", "Plex"):
-                target_id = make_stable_channel_id(ch["name"], only_country)
+            target_id = make_stable_channel_id(ch["name"], only_country)
         grouped[target_id].append(ch)
 
     deduped = []
@@ -1318,7 +1091,7 @@ def deduplicate_channels_with_backups(clean_channels, stream_meta, valid_logos):
         if best_meta:
             stream_meta[gid + "|" + primary["url"]] = best_meta
 
-        # Conservar mejor logo, tvg_id, pluto_id, pluto_region y protected_v1 del grupo
+        # Conservar mejor logo, tvg_id y protected_v1 del grupo
         if not primary.get("logo") or primary["logo"] not in valid_logos:
             best_logo = next((c["logo"] for _, c, _ in ranked_streams if c.get("logo") in valid_logos), "")
             if not best_logo:
@@ -1327,12 +1100,6 @@ def deduplicate_channels_with_backups(clean_channels, stream_meta, valid_logos):
                 primary["logo"] = best_logo
         if not primary.get("tvg_id"):
             primary["tvg_id"] = next((c["tvg_id"] for _, c, _ in ranked_streams if c.get("tvg_id")), "")
-        if not primary.get("pluto_id"):
-            plu_cand = next((c for _, c, _ in ranked_streams if c.get("pluto_id")), None)
-            if plu_cand:
-                primary["pluto_id"] = plu_cand["pluto_id"]
-                if plu_cand.get("pluto_region"):
-                    primary["pluto_region"] = plu_cand["pluto_region"]
         if any(c.get("protected_v1") for _, c, _ in ranked_streams):
             primary["protected_v1"] = True
 
@@ -1347,52 +1114,18 @@ def deduplicate_channels_with_backups(clean_channels, stream_meta, valid_logos):
         primary["backup_urls"] = backups
         deduped.append(primary)
 
-    # Integrar los 12 canales oficiales YouTube Live sin duplicar filas si coincide el nombre/país
-    yt_channels = build_youtube_live_channels(deduped)
-    by_slug_idx = defaultdict(list)
-    for idx, ch in enumerate(deduped):
-        by_slug_idx[slugify(ch["name"])].append(idx)
-
-    indices_to_remove = set()
-    for yt in yt_channels:
-        sl = slugify(yt["name"])
-        matched_indices = [
-            i for i in by_slug_idx.get(sl, [])
-            if yt["country"] == "Otros" or deduped[i]["country"] in (yt["country"], "Otros")
-        ]
-        if matched_indices:
-            existing = deduped[matched_indices[0]]
-            backups = [{"url": existing["url"], "res": existing.get("res", "Auto"), "source": existing.get("source", "FTA")}]
-            for b in existing.get("backup_urls", []):
-                if len(backups) < 3 and b["url"] != existing["url"]:
-                    backups.append(b)
-            yt["backup_urls"] = backups[:3]
-            if not yt.get("logo") and existing.get("logo"):
-                yt["logo"] = existing["logo"]
-            if not yt.get("tvg_id") and existing.get("tvg_id"):
-                yt["tvg_id"] = existing["tvg_id"]
-            if existing.get("protected_v1"):
-                yt["protected_v1"] = True
-            indices_to_remove.update(matched_indices)
-
-    final_list = [ch for idx, ch in enumerate(deduped) if idx not in indices_to_remove]
-    final_list.extend(yt_channels)
-    return final_list
+    return deduped
 
 
 def _score_channel(ch, meta):
     score = 0
     url = ch["url"]
     source = ch.get("source", "")
-    if ch.get("stream_type") == "youtube_live":
-        score += 120
     if ch.get("protected_v1"):
         score += 45  # Prioridad protegida para canales rescatados de la v1.0
     if url.startswith("https://"):
         score += 30
-    if "jmp2.uk/" in url or "i.mjh.nz/" in url:
-        score += 25
-    elif source in ("Plex", "DistroTV", "Roku", "Xumo", "Runtime", "Canela", "Rakuten", "TDT"):
+    if source == "TDT":
         score += 22
     if meta.get("has_entries"):
         score += 18
@@ -1439,12 +1172,6 @@ def build_curated_channels(deduped_channels, stream_meta, valid_logos, max_chann
     selected_ids = set()
     score_by_id = {ch["id"]: (score, latency) for score, latency, ch in ranked}
 
-    # 0. Garantizar los 12 canales oficiales de YouTube Live en español
-    for _, _, ch in ranked:
-        if ch.get("stream_type") == "youtube_live" and ch["id"] not in selected_ids:
-            selected.append(ch)
-            selected_ids.add(ch["id"])
-
     # 1. Prioridad protegida para canales rescatados de v1.0 (especialmente Cine / Series / Noticias)
     protected_v1_items = [item for item in ranked if item[2].get("protected_v1")]
     for _, _, ch in protected_v1_items[:260]:
@@ -1454,18 +1181,10 @@ def build_curated_channels(deduped_channels, stream_meta, valid_logos, max_chann
             selected.append(ch)
             selected_ids.add(ch["id"])
 
-    # 2. Garantizar todas las plataformas FAST activas
+    # 2. Garantizar señales abiertas FTA y TDT
     source_floors = {
-        "Pluto": 260,
-        "Samsung": 120,
-        "Plex": 55,
-        "DistroTV": 20,
-        "Roku": 25,
-        "Xumo": 20,
-        "Runtime": 20,
-        "Canela": 20,
-        "Rakuten": 15,
-        "TDT": 80,
+        "TDT": 200,
+        "FTA": 800,
     }
     for src_name, floor in source_floors.items():
         cnt = sum(1 for c in selected if c["source"] == src_name)
@@ -1547,11 +1266,6 @@ def build_epg_catalog(curated_channels):
         by_norm_name[_norm_epg_name(ch["name"])].append(cid)
         if ch.get("tvg_id"):
             by_tvg_id[ch["tvg_id"].strip().lower()].append(cid)
-        if ch.get("pluto_id"):
-            by_tvg_id[ch["pluto_id"].strip().lower()].append(cid)
-        m_stvp = re.search(r"stvp-([A-Za-z0-9_-]+)", ch.get("url", ""))
-        if m_stvp:
-            by_tvg_id[m_stvp.group(1).lower()].append(cid)
 
     epg_by_channel = defaultdict(list)
 
@@ -1594,7 +1308,7 @@ def build_epg_catalog(curated_channels):
         except Exception:
             pass
 
-    # 2. Procesar XMLTV (Pluto, Samsung, Plex, TDT XML)
+    # 2. Procesar XMLTV (TDT XML)
     for label, xml_text in xml_feeds:
         if not xml_text or "<tv" not in xml_text[:600]:
             continue
@@ -1968,18 +1682,12 @@ def save(path, data):
 def main():
     t_start = time.perf_counter()
 
-    print("[1/6] Extrayendo fuentes FAST dinámicas (Pluto TV + Samsung TV Plus)...")
-    p_live = extract_pluto_live()
-    s_live = extract_samsung_tv_plus()
-
-    print("[2/6] Extrayendo listas FAST y abiertas (Plex, DistroTV, Roku, Xumo, Runtime, Free-TV, TDT, iptv-org)...")
-    m_live = parse_m3u_sources()
-
-    all_live = p_live + s_live + m_live
-    print(f"[3/6] Validando {len(all_live)} canales nuevos (8 KB audio ES + resolución + ABR, timeout {VALIDATION_TIMEOUT_SEC}s)...")
+    print("[1/5] Extrayendo listas abiertas FTA y satelitales en español (TDT, Free-TV, iptv-org)...")
+    all_live = parse_m3u_sources()
+    print(f"[2/5] Validando {len(all_live)} canales FTA/TDT (8 KB audio ES + resolución + ABR, timeout {VALIDATION_TIMEOUT_SEC}s)...")
     clean_live, _, stream_meta, valid_logos, stats = validate_and_clean_channels(all_live, VALIDATION_TIMEOUT_SEC)
 
-    print("[4/6] Auditando y rescatando canales faltantes de v1.0 (timeout 4.5s + 2 reintentos)...")
+    print("[3/5] Auditando y rescatando canales FTA faltantes de v1.0 (timeout 4.5s + 2 reintentos)...")
     v1_raw = load_v1_baseline_channels()
     v1_missing = prepare_v1_missing_candidates(v1_raw, clean_live)
     v1_rescued, v1_dead, v1_meta, v1_logos, v1_stats = validate_and_clean_channels(

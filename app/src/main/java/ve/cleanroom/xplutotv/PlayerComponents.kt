@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -2139,16 +2141,18 @@ private fun TrackSelectRow(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "trackRowScale")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) Color(0xFF21314F) else if (focused) Color(0xFF1D273E) else Color(0xFF171F32))
             .border(
-                width = if (focused) 2.dp else if (selected) 1.dp else 0.dp,
-                color = if (focused) Color.White else if (selected) Color(0xFFFFD700) else Color.Transparent,
+                width = if (focused) 2.5.dp else if (selected) 1.dp else 0.dp,
+                color = if (focused) Color(0xFF88D6F2) else if (selected) Color(0xFFFFD700) else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2182,10 +2186,12 @@ fun TvActionButton(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "tvBtnScale")
     val baseMod = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier
     Box(
         contentAlignment = Alignment.Center,
         modifier = baseMod
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
@@ -2195,8 +2201,8 @@ fun TvActionButton(
                 }
             )
             .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else if (highlighted) MaterialTheme.colorScheme.secondary else Color(0xFF2D3C5C),
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) Color(0xFF88D6F2) else if (highlighted) MaterialTheme.colorScheme.secondary else Color(0xFF2D3C5C),
                 shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { focused = it.isFocused }
@@ -2226,10 +2232,12 @@ private fun CompactOsdButton(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "osdBtnScale")
     val baseMod = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
     Box(
         contentAlignment = Alignment.Center,
         modifier = baseMod
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(7.dp))
             .background(
                 when {
@@ -2239,8 +2247,8 @@ private fun CompactOsdButton(
                 }
             )
             .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color.White else if (highlighted) MaterialTheme.colorScheme.secondary else Color(0xFF3A4E73),
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) Color(0xFF88D6F2) else if (highlighted) MaterialTheme.colorScheme.secondary else Color(0xFF3A4E73),
                 shape = RoundedCornerShape(7.dp)
             )
             .onFocusChanged {

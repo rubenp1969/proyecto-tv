@@ -15,7 +15,7 @@ import java.util.TimeZone
 /**
  * Repositorio de Guía EPG real.
  * Carga dist/epg_es.json desde GitHub Raw (respaldo inmediato en assets/epg_es.json)
- * y fusiona timelines en vivo de Pluto TV convertidos a la zona horaria local del dispositivo.
+ * para señales abiertas FTA y TDT en español.
  */
 object EpgRepository {
 
@@ -50,32 +50,12 @@ object EpgRepository {
         }.getOrDefault(emptyMap())
     }
 
-    fun mergeEpgMaps(
-        baseMap: Map<String, List<EpgProgram>>,
-        livePlutoTimelines: Map<String, List<EpgProgram>>
-    ): Map<String, List<EpgProgram>> {
-        if (livePlutoTimelines.isEmpty()) return baseMap
-        val merged = baseMap.toMutableMap()
-        livePlutoTimelines.forEach { (chId, progs) ->
-            if (progs.isNotEmpty()) {
-                val existing = merged[chId].orEmpty()
-                val combined = (progs + existing)
-                    .distinctBy { it.start to it.title }
-                    .sortedBy { it.start }
-                merged[chId] = combined
-            }
-        }
-        return merged
-    }
-
     fun resolveChannelEpg(
         channel: ChannelItem?,
         epgByChannel: Map<String, List<EpgProgram>>
     ): List<EpgProgram> {
         if (channel == null || epgByChannel.isEmpty()) return emptyList()
-        return epgByChannel[channel.id]
-            ?: channel.pluto_id.takeIf { it.isNotBlank() }?.let { epgByChannel["pluto-live-$it"] }
-            ?: emptyList()
+        return epgByChannel[channel.id] ?: emptyList()
     }
 
     fun currentAndUpcoming(

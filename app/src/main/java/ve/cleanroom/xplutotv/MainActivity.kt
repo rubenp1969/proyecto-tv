@@ -224,9 +224,7 @@ fun HybridStreamingApp(
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var sleepRemainingMin by remember { mutableIntStateOf(0) }
 
-    var catalogSourceLabel by remember { mutableStateOf("Iniciando XPluto TV v2.5...") }
-    var plutoRegionCode by remember { mutableStateOf("") }
-    var plutoClientIp by remember { mutableStateOf("") }
+    var catalogSourceLabel by remember { mutableStateOf("Iniciando XPluto TV FTA...") }
 
     // Canal enfocado vs stream cargado (debounce 450 ms en vista previa)
     var previewFocusedChannel by remember { mutableStateOf<ChannelItem?>(null) }
@@ -568,15 +566,13 @@ fun HybridStreamingApp(
         epgCoveragePct = snapshot.epgCoveragePct
         v1RescuedCount = snapshot.v1RescuedCount
         catalogSourceLabel = snapshot.sourceLabel
-        plutoRegionCode = snapshot.plutoRegionCode
-        plutoClientIp = snapshot.plutoClientIp
         applyMigrationAndStarTrek(snapshot.channels, snapshot.movies, snapshot.series)
 
         if (activeStreamUrl == null && !isResolvingStream && customErrorMessage == null && snapshot.channels.isNotEmpty()) {
             applyImmediateChannelLoad(snapshot.channels.first(), openFullscreen = false)
         } else if (activeChannel != null && isLiveStream && !isRestartedVodMode) {
             snapshot.channels.firstOrNull {
-                it.id == activeChannel?.id || (it.pluto_id.isNotBlank() && it.pluto_id == activeChannel?.pluto_id)
+                it.id == activeChannel?.id
             }?.let { updated ->
                 activeChannel = updated
                 val newSources = buildChannelSources(updated)
@@ -860,8 +856,6 @@ fun HybridStreamingApp(
             isRefreshing = isRefreshing,
             isLoadingSeriesDetail = isLoadingSeriesDetail,
             catalogSourceLabel = catalogSourceLabel,
-            plutoRegionCode = plutoRegionCode,
-            plutoClientIp = plutoClientIp,
             hudBandwidthEnabled = hudBandwidthEnabled,
             sleepTimerMinutes = sleepTimerMinutes,
             sleepRemainingMin = sleepRemainingMin,
